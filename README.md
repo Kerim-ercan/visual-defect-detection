@@ -17,6 +17,8 @@ Screw category, 320 good training images. The test set has 119 defective and 41 
 
 Time is measured on an Apple M4 laptop, one image at a time, including file reading and background removal.
 
+**Second machine.** On an RTX 3060 Ti the same 320 px runs give 99.5 AUROC, 298/357 caught and 0/123 false alarms, at ~70 ms per image. The small difference comes from floating-point rounding, which changes which patches are kept in memory.
+
 **Check against the paper.** With the paper's 224 px setup and a 1% memory bank, this code reaches 96.3 image AUROC. The paper reports 96.4.
 
 ### Choosing the threshold
@@ -54,7 +56,7 @@ In the baseline, the most suspicious spot was in the background for 8 to 12 of t
 
 ## Run it
 
-Tested with Python 3.12 on macOS (Apple GPU). The code picks CUDA, Apple GPU or CPU automatically, but CUDA is untested.
+Tested with Python 3.12 on macOS (Apple M4) and Ubuntu 24.04 (NVIDIA RTX 3060 Ti). The code picks CUDA, Apple GPU or CPU automatically.
 
 ```bash
 python -m venv .venv
