@@ -8,6 +8,7 @@ Kullanım:
 """
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from sklearn.metrics import roc_auc_score
 from torchvision.models import wide_resnet50_2
 
 KOK = Path(__file__).resolve().parent
-VERI = KOK.parent / "dataset"
+VERI = Path(os.environ.get("MVTEC_AD", KOK.parent / "dataset"))  # içinde screw/ gibi klasörler olmalı
 AGIRLIK = KOK / "agirliklar" / "wide_resnet50_2.pt"
 ORT = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
 STD = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)

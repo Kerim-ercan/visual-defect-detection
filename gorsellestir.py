@@ -48,7 +48,10 @@ def sec(ids, n):
 
 satirlar = [("Yakalandı", sec(np.where(hatali & (skor > esik))[0], 3)),
             ("Kaçtı", sec(kacan, 3)), ("Yanlış alarm", sec(yanlis, 3))]
-font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 20)
+try:
+    font = ImageFont.truetype("Arial.ttf", 20)
+except OSError:
+    font = ImageFont.load_default(20)
 tuval = Image.new("RGB", (3 * (2 * S + 24) + 24, 3 * (S + 44) + 50), "white")
 c = ImageDraw.Draw(tuval)
 c.text((24, 14), f"Eşik {esik:.2f}. Yeşil çizgi: gerçek kusur. Turuncu: modelin şüphelendiği yer.", "black", font)
