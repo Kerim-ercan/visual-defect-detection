@@ -58,22 +58,49 @@ def otsu(gri):
     return int(((m[-1] * w - m) ** 2 / np.maximum(w * (1 - w), 1e-9))[:-1].argmax())
 
 
-def on_plan(img):
-    """Açık zemindeki koyu ürünü bulur, çevresinde görüntünün 1/40'ı kadar pay bırakır."""
-    gri = gaussian_filter(np.array(img.convert("L")).astype(np.float32), 1)
-    koyu = np.pad(gri <= otsu(gri), 8)
-    koyu = ndimage.binary_closing(koyu, iterations=4)[8:-8, 8:-8]
-    etiket, adet = label(koyu)
+def en_buyuk_parca(m):
+    etiket, adet = label(m)
     if adet == 0:
+        return m
+    return ndimage.binary_fill_holes(etiket == 1 + np.bincount(etiket.ravel())[1:].argmax())
+
+
+def urun_bul(img):
+    """Açık zemindeki ürünün maskesi. Gölgeyi ve tozu dışarıda bırakır, küçük bir pay ekler."""
+    gri = gaussian_filter(np.array(img.convert("L")).astype(np.float32), 0.7)
+    k = gri.shape[0] / 320  # adımlar 320 piksele göre ayarlandı
+
+    def kapat(m, n):
+        n = max(1, round(n * k))
+        return ndimage.binary_closing(np.pad(m, 2 * n), iterations=n)[2 * n:-2 * n, 2 * n:-2 * n]
+
+    def genislet(m, n):
+        return ndimage.binary_dilation(m, iterations=max(1, round(n * k)))
+
+    # 1) kaba bölge: zeminden koyu olan her şey (gölge dahil)
+    kaba = en_buyuk_parca(kapat(gri <= otsu(gri), 4))
+    if not kaba.any():
         return np.ones(gri.shape, bool)  # ürün bulunamadıysa her yere bak
-    alan = np.bincount(etiket.ravel())[1:]
-    urun = ndimage.binary_fill_holes(etiket == 1 + alan.argmax())
-    return ndimage.binary_dilation(urun, iterations=gri.shape[0] // 40)
+    # 2) ince sınır: koyu metal veya keskin kenar (gölgenin kenarı yumuşaktır)
+    kenar = ndimage.gaussian_gradient_magnitude(gri, 1)
+    kenar_esik = otsu(np.clip(kenar[genislet(kaba, 4)] * 4, 0, 255)) / 4
+    ince = ((gri <= otsu(gri[kaba])) | (kenar > kenar_esik)) & genislet(kaba, 3)
+    ince = en_buyuk_parca(kapat(ince, 1))  # yakındaki tozlar boşluk kapatmadan önce elensin
+    ince = ndimage.binary_opening(en_buyuk_parca(kapat(ince, 3)))
+    return genislet(en_buyuk_parca(ince), 3)
 
 
-def parca_maskesi(img, h, w):
+def arka_plani_sil(img, zemin=200):
+    """Ürünün dışını düz griyle doldurur. Görüntüyü ve maskeyi döndürür."""
+    m = urun_bul(img)
+    x = np.array(img)
+    x[~m] = zemin
+    return Image.fromarray(x), m
+
+
+def parca_maskesi(maske, h, w):
     """Hangi parçalar ürüne değiyor? (h*w uzunlukta bool)"""
-    m = torch.from_numpy(on_plan(img)).float()[None, None]
+    m = torch.from_numpy(maske).float()[None, None]
     return F.adaptive_max_pool2d(m, (h, w))[0, 0].flatten() > 0
 
 
@@ -120,17 +147,18 @@ class Ozellik(torch.nn.Module):
 
 
 @torch.inference_mode()
-def parcalari_topla(model, yollar, boyut, kirp, cihaz, maskeli=False, isik=(1.0, 1.0), grup=16):
+def parcalari_topla(model, yollar, boyut, kirp, cihaz, arkasiz=False, isik=(1.0, 1.0), grup=16):
+    """Her görüntü için bir parça matrisi döndürür (liste)."""
     parca = []
     for i in range(0, len(yollar), grup):
         imgler = [goruntu_ac(y, boyut, kirp) for y in yollar[i:i + grup]]
+        if arkasiz:
+            imgler, maskeler = zip(*map(arka_plani_sil, imgler))
         o = model(torch.stack([tensore(m, *isik) for m in imgler]).to(cihaz))
         h, w = o.shape[-2:]
-        o = o.permute(0, 2, 3, 1).reshape(-1, o.shape[1]).half().cpu()
-        if maskeli:
-            o = o[torch.cat([parca_maskesi(m, h, w) for m in imgler])]
-        parca.append(o)
-    return torch.cat(parca)
+        o = o.permute(0, 2, 3, 1).flatten(1, 2).half().cpu()  # N x parça x özellik
+        parca += [q[parca_maskesi(m, h, w)] for q, m in zip(o, maskeler)] if arkasiz else list(o)
+    return parca
 
 
 # --- hafıza: coreset seçimi --------------------------------------------------
@@ -160,10 +188,24 @@ def en_yakin(sorgu, hafiza, hafiza_kare):
     return uz.min(1).values.clamp_min(0).sqrt()
 
 
+def capraz_skorlar(parcalar, oran, cihaz, kat=5, tohum=0):
+    """Her sağlam görüntüyü, onu hiç görmemiş bir hafızayla puanlar."""
+    sira = np.random.default_rng(tohum).permutation(len(parcalar))
+    skor = np.zeros(len(parcalar))
+    for k in range(kat):
+        disarida = set(sira[k::kat].tolist())
+        h = coreset_sec(torch.cat([p for i, p in enumerate(parcalar) if i not in disarida]),
+                        oran, cihaz, tohum).to(cihaz).float()
+        kare = (h ** 2).sum(1)
+        for i in disarida:
+            skor[i] = float(en_yakin(parcalar[i].to(cihaz).float(), h, kare).max())
+    return skor
+
+
 class PatchCore:
-    def __init__(self, model, hafiza, boyut, kirp, cihaz, maskeli=False, isik=(1.0, 1.0)):
+    def __init__(self, model, hafiza, boyut, kirp, cihaz, arkasiz=False, isik=(1.0, 1.0)):
         self.model, self.boyut, self.kirp, self.cihaz = model, boyut, kirp, cihaz
-        self.maskeli, self.isik = maskeli, isik
+        self.arkasiz, self.isik = arkasiz, isik
         self.hafiza = hafiza.to(cihaz).float()
         self.kare = (self.hafiza ** 2).sum(1)
 
@@ -171,11 +213,13 @@ class PatchCore:
     def tahmin(self, yol):
         """Görüntü skoru ve piksel ısı haritası."""
         img = goruntu_ac(yol, self.boyut, self.kirp)
+        if self.arkasiz:
+            img, maske = arka_plani_sil(img)
         o = self.model(tensore(img, *self.isik)[None].to(self.cihaz))
         h, w = o.shape[-2:]
         uz = en_yakin(o[0].permute(1, 2, 0).reshape(h * w, -1), self.hafiza, self.kare)
-        if self.maskeli:
-            uz = uz * parca_maskesi(img, h, w).to(self.cihaz)
+        if self.arkasiz:
+            uz = uz * parca_maskesi(maske, h, w).to(self.cihaz)
         harita = F.interpolate(uz.view(1, 1, h, w), size=(self.kirp, self.kirp),
                                mode="bilinear", align_corners=False)[0, 0].cpu().numpy()
         return float(uz.max()), gaussian_filter(harita, sigma=4)
@@ -206,7 +250,11 @@ def main():
     p.add_argument("--coreset", type=float, default=0.01)
     p.add_argument("--dogrulama", type=int, default=0,
                    help="eşik seçmek için eğitimden ayrılacak sağlam görüntü sayısı")
-    p.add_argument("--maske", action="store_true", help="arka planı yok say, yalnız ürüne bak")
+    p.add_argument("--kat", type=int, default=0,
+                   help="eşiği bu kadar gruplu çapraz doğrulamayla seç (--dogrulama yerine)")
+    p.add_argument("--hedef", type=float, default=0.01,
+                   help="--kat ile: sağlam ürünlerde razı olunan yanlış alarm oranı")
+    p.add_argument("--arkasiz", action="store_true", help="arka planı sil, yalnız ürüne bak")
     p.add_argument("--parlaklik", type=float, default=1.0, help="görüntüyü bu sayıyla çarp (1 = dokunma)")
     p.add_argument("--gama", type=float, default=1.0, help="1'den küçükse koyu yerleri açar (1 = dokunma)")
     p.add_argument("--hafiza", type=int, default=None,
@@ -214,6 +262,8 @@ def main():
     p.add_argument("--tohum", type=int, default=0)
     p.add_argument("--ad", default=None)
     a = p.parse_args()
+    if a.kat and a.dogrulama:
+        p.error("--kat ve --dogrulama birlikte kullanılamaz")
 
     cihaz = cihaz_sec()
     kok = VERI / a.kategori
@@ -225,7 +275,8 @@ def main():
 
     model = Ozellik().to(cihaz)
     t0 = time.time()
-    ozellik = parcalari_topla(model, egitim, a.boyut, a.kirp, cihaz, a.maske, (a.parlaklik, a.gama))
+    parcalar = parcalari_topla(model, egitim, a.boyut, a.kirp, cihaz, a.arkasiz, (a.parlaklik, a.gama))
+    ozellik = torch.cat(parcalar)
     t1 = time.time()
     oran = min(1, a.hafiza / len(ozellik)) if a.hafiza else a.coreset
     hafiza = coreset_sec(ozellik, oran, cihaz, a.tohum)
@@ -233,9 +284,15 @@ def main():
     print(f"{cihaz}: {len(egitim)} görüntü, {len(ozellik)} parça -> hafıza {len(hafiza)} | "
           f"özellik {t1 - t0:.0f} sn, coreset {t2 - t1:.0f} sn", flush=True)
 
-    pc = PatchCore(model, hafiza, a.boyut, a.kirp, cihaz, a.maske, (a.parlaklik, a.gama))
+    pc = PatchCore(model, hafiza, a.boyut, a.kirp, cihaz, a.arkasiz, (a.parlaklik, a.gama))
     pc.tahmin(test[0][0])  # ısınma
     esik = max((pc.tahmin(y)[0] for y in dogrulama), default=None)
+    capraz = None
+    if a.kat:
+        t3 = time.time()
+        capraz = capraz_skorlar(parcalar, oran, cihaz, a.kat, a.tohum)
+        esik = float(np.quantile(capraz, 1 - a.hedef, method="higher"))
+        print(f"çapraz doğrulama: {len(capraz)} skor, eşik {esik:.3f} | {time.time() - t3:.0f} sn", flush=True)
     skor, harita, maske, sure = [], [], [], []
     for yol, _, m in test:
         t = time.perf_counter()
@@ -263,11 +320,13 @@ def main():
         sonuc["yakalanan"] = f"{int((skor[hatali] > esik).sum())}/{int(hatali.sum())}"
         sonuc["yanlis_alarm"] = f"{int((skor[~hatali] > esik).sum())}/{int((~hatali).sum())}"
     ad = a.ad or (f"{a.kategori}_{a.boyut}_{a.kirp}_{f'h{a.hafiza}' if a.hafiza else f'c{a.coreset:g}'}"
-                  f"_d{a.dogrulama}_t{a.tohum}{'_maske' if a.maske else ''}"
+                  f"_{f'k{a.kat}' if a.kat else f'd{a.dogrulama}'}_t{a.tohum}{'_arkasiz' if a.arkasiz else ''}"
                   f"{f'_p{a.parlaklik:g}' if a.parlaklik != 1 else ''}{f'_g{a.gama:g}' if a.gama != 1 else ''}")
     cikti = KOK / "sonuclar" / ad
     cikti.mkdir(parents=True, exist_ok=True)
     print(json.dumps(sonuc, indent=1, ensure_ascii=False))
+    if capraz is not None:
+        sonuc["capraz_skorlar"] = capraz.tolist()
     sonuc["skorlar"] = [dict(dosya=f"{t}/{y.name}", skor=float(s)) for (y, t, _), s in zip(test, skor)]
     (cikti / "sonuc.json").write_text(json.dumps(sonuc, indent=1, ensure_ascii=False))
     np.savez_compressed(cikti / "haritalar.npz", harita=np.stack(harita).astype(np.float16))
