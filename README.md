@@ -50,8 +50,10 @@ All three toothbrush false alarms came from a fibre lying in the corner of the p
 
 - **Carpet: 11 of 28 good images raise an alarm.** In 10 of them the fabric lies about 90° rotated compared with the training images. Rotating those 11 images back leaves 3 alarms. Rotating the other 17 creates 6 new ones.
 - **Leather: 8 of 32.** The test photos are brighter than the training photos. Matching their average colour to the training set leaves 3 alarms.
-- **Cable: 10 of 12 swapped cables are missed.** Two wires have the same colour, but every small patch looks normal on its own. PatchCore compares patches one by one, so it cannot see this.
+- **Cable: 10 of 12 swapped cables are missed.** Two wires have the same colour. In 9 of the 10 misses the anomaly map does point at the wrong wire, but the score stays just below the threshold. Each small patch looks almost normal on its own, and PatchCore scores an image by its single most unusual patch.
 - **Pill: only 64% caught.** Good pills have natural red speckles that differ from pill to pill, which probably pushes the threshold up.
+
+**Most misses are a threshold problem, not a localisation problem.** Across all categories 138 defects are missed. In 119 of them the most suspicious spot is on the real defect, and in 113 the score is within 10% of the threshold.
 
 ## Screws in detail
 
