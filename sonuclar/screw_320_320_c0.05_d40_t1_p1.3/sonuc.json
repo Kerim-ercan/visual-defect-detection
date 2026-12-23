@@ -1,0 +1,675 @@
+{
+ "ayar": {
+  "kategori": "screw",
+  "boyut": 320,
+  "kirp": 320,
+  "coreset": 0.05,
+  "dogrulama": 40,
+  "maske": false,
+  "parlaklik": 1.3,
+  "gama": 1.0,
+  "hafiza": null,
+  "tohum": 1,
+  "ad": null
+ },
+ "cihaz": "mps",
+ "egitim": 280,
+ "hafiza": 22400,
+ "goruntu_auroc": 0.944455831112933,
+ "piksel_auroc": 0.9951280897530924,
+ "au_pro": 0.9746237794556104,
+ "tur_auroc": {
+  "manipulated_front": 0.9288617886178862,
+  "scratch_head": 0.9491869918699187,
+  "scratch_neck": 0.9912195121951219,
+  "thread_side": 0.8791092258748674,
+  "thread_top": 0.9703075291622482
+ },
+ "ms_ortanca": 81.87095850007609,
+ "kirpmada_kaybolan_kusur": 0,
+ "esik": 1.5007323026657104,
+ "yakalanan": "105/119",
+ "yanlis_alarm": "3/41",
+ "skorlar": [
+  {
+   "dosya": "good/000.png",
+   "skor": 1.2902915477752686
+  },
+  {
+   "dosya": "good/001.png",
+   "skor": 1.3362351655960083
+  },
+  {
+   "dosya": "good/002.png",
+   "skor": 1.2707123756408691
+  },
+  {
+   "dosya": "good/003.png",
+   "skor": 1.4029277563095093
+  },
+  {
+   "dosya": "good/004.png",
+   "skor": 1.6858998537063599
+  },
+  {
+   "dosya": "good/005.png",
+   "skor": 1.420820951461792
+  },
+  {
+   "dosya": "good/006.png",
+   "skor": 1.324878215789795
+  },
+  {
+   "dosya": "good/007.png",
+   "skor": 1.294512391090393
+  },
+  {
+   "dosya": "good/008.png",
+   "skor": 1.4201972484588623
+  },
+  {
+   "dosya": "good/009.png",
+   "skor": 1.3073418140411377
+  },
+  {
+   "dosya": "good/010.png",
+   "skor": 1.3426623344421387
+  },
+  {
+   "dosya": "good/011.png",
+   "skor": 1.3473342657089233
+  },
+  {
+   "dosya": "good/012.png",
+   "skor": 1.2842683792114258
+  },
+  {
+   "dosya": "good/013.png",
+   "skor": 1.3283418416976929
+  },
+  {
+   "dosya": "good/014.png",
+   "skor": 1.7231560945510864
+  },
+  {
+   "dosya": "good/015.png",
+   "skor": 1.3980317115783691
+  },
+  {
+   "dosya": "good/016.png",
+   "skor": 1.3021529912948608
+  },
+  {
+   "dosya": "good/017.png",
+   "skor": 1.2268548011779785
+  },
+  {
+   "dosya": "good/018.png",
+   "skor": 1.2582453489303589
+  },
+  {
+   "dosya": "good/019.png",
+   "skor": 1.4008312225341797
+  },
+  {
+   "dosya": "good/020.png",
+   "skor": 1.2922663688659668
+  },
+  {
+   "dosya": "good/021.png",
+   "skor": 1.2195096015930176
+  },
+  {
+   "dosya": "good/022.png",
+   "skor": 1.3936247825622559
+  },
+  {
+   "dosya": "good/023.png",
+   "skor": 1.453459620475769
+  },
+  {
+   "dosya": "good/024.png",
+   "skor": 1.3136155605316162
+  },
+  {
+   "dosya": "good/025.png",
+   "skor": 1.7865147590637207
+  },
+  {
+   "dosya": "good/026.png",
+   "skor": 1.3745039701461792
+  },
+  {
+   "dosya": "good/027.png",
+   "skor": 1.3460843563079834
+  },
+  {
+   "dosya": "good/028.png",
+   "skor": 1.279402732849121
+  },
+  {
+   "dosya": "good/029.png",
+   "skor": 1.294227957725525
+  },
+  {
+   "dosya": "good/030.png",
+   "skor": 1.2953135967254639
+  },
+  {
+   "dosya": "good/031.png",
+   "skor": 1.3509718179702759
+  },
+  {
+   "dosya": "good/032.png",
+   "skor": 1.2859196662902832
+  },
+  {
+   "dosya": "good/033.png",
+   "skor": 1.2178490161895752
+  },
+  {
+   "dosya": "good/034.png",
+   "skor": 1.2921069860458374
+  },
+  {
+   "dosya": "good/035.png",
+   "skor": 1.4068350791931152
+  },
+  {
+   "dosya": "good/036.png",
+   "skor": 1.3243606090545654
+  },
+  {
+   "dosya": "good/037.png",
+   "skor": 1.3910466432571411
+  },
+  {
+   "dosya": "good/038.png",
+   "skor": 1.33002507686615
+  },
+  {
+   "dosya": "good/039.png",
+   "skor": 1.309300422668457
+  },
+  {
+   "dosya": "good/040.png",
+   "skor": 1.2293521165847778
+  },
+  {
+   "dosya": "manipulated_front/000.png",
+   "skor": 1.5607020854949951
+  },
+  {
+   "dosya": "manipulated_front/001.png",
+   "skor": 1.6864354610443115
+  },
+  {
+   "dosya": "manipulated_front/002.png",
+   "skor": 1.4596450328826904
+  },
+  {
+   "dosya": "manipulated_front/003.png",
+   "skor": 1.6755650043487549
+  },
+  {
+   "dosya": "manipulated_front/004.png",
+   "skor": 1.715462565422058
+  },
+  {
+   "dosya": "manipulated_front/005.png",
+   "skor": 1.7094184160232544
+  },
+  {
+   "dosya": "manipulated_front/006.png",
+   "skor": 1.6824219226837158
+  },
+  {
+   "dosya": "manipulated_front/007.png",
+   "skor": 1.7726699113845825
+  },
+  {
+   "dosya": "manipulated_front/008.png",
+   "skor": 1.5534969568252563
+  },
+  {
+   "dosya": "manipulated_front/009.png",
+   "skor": 1.6289472579956055
+  },
+  {
+   "dosya": "manipulated_front/010.png",
+   "skor": 1.6464918851852417
+  },
+  {
+   "dosya": "manipulated_front/011.png",
+   "skor": 1.5831003189086914
+  },
+  {
+   "dosya": "manipulated_front/012.png",
+   "skor": 1.696669340133667
+  },
+  {
+   "dosya": "manipulated_front/013.png",
+   "skor": 1.5119723081588745
+  },
+  {
+   "dosya": "manipulated_front/014.png",
+   "skor": 1.6470061540603638
+  },
+  {
+   "dosya": "manipulated_front/015.png",
+   "skor": 1.6731830835342407
+  },
+  {
+   "dosya": "manipulated_front/016.png",
+   "skor": 1.6028202772140503
+  },
+  {
+   "dosya": "manipulated_front/017.png",
+   "skor": 1.4992566108703613
+  },
+  {
+   "dosya": "manipulated_front/018.png",
+   "skor": 1.5166484117507935
+  },
+  {
+   "dosya": "manipulated_front/019.png",
+   "skor": 1.4739314317703247
+  },
+  {
+   "dosya": "manipulated_front/020.png",
+   "skor": 1.5373544692993164
+  },
+  {
+   "dosya": "manipulated_front/021.png",
+   "skor": 1.4459095001220703
+  },
+  {
+   "dosya": "manipulated_front/022.png",
+   "skor": 1.5209715366363525
+  },
+  {
+   "dosya": "manipulated_front/023.png",
+   "skor": 1.4186075925827026
+  },
+  {
+   "dosya": "scratch_head/000.png",
+   "skor": 1.7065328359603882
+  },
+  {
+   "dosya": "scratch_head/001.png",
+   "skor": 1.7025190591812134
+  },
+  {
+   "dosya": "scratch_head/002.png",
+   "skor": 1.6236642599105835
+  },
+  {
+   "dosya": "scratch_head/003.png",
+   "skor": 1.5237911939620972
+  },
+  {
+   "dosya": "scratch_head/004.png",
+   "skor": 1.772192120552063
+  },
+  {
+   "dosya": "scratch_head/005.png",
+   "skor": 1.6227812767028809
+  },
+  {
+   "dosya": "scratch_head/006.png",
+   "skor": 1.588775634765625
+  },
+  {
+   "dosya": "scratch_head/007.png",
+   "skor": 1.7701923847198486
+  },
+  {
+   "dosya": "scratch_head/008.png",
+   "skor": 1.6203794479370117
+  },
+  {
+   "dosya": "scratch_head/009.png",
+   "skor": 1.602538824081421
+  },
+  {
+   "dosya": "scratch_head/010.png",
+   "skor": 1.8133810758590698
+  },
+  {
+   "dosya": "scratch_head/011.png",
+   "skor": 1.9177374839782715
+  },
+  {
+   "dosya": "scratch_head/012.png",
+   "skor": 1.6973679065704346
+  },
+  {
+   "dosya": "scratch_head/013.png",
+   "skor": 1.7610230445861816
+  },
+  {
+   "dosya": "scratch_head/014.png",
+   "skor": 1.5278725624084473
+  },
+  {
+   "dosya": "scratch_head/015.png",
+   "skor": 1.75018310546875
+  },
+  {
+   "dosya": "scratch_head/016.png",
+   "skor": 1.7434881925582886
+  },
+  {
+   "dosya": "scratch_head/017.png",
+   "skor": 1.5211364030838013
+  },
+  {
+   "dosya": "scratch_head/018.png",
+   "skor": 1.7001378536224365
+  },
+  {
+   "dosya": "scratch_head/019.png",
+   "skor": 1.7249555587768555
+  },
+  {
+   "dosya": "scratch_head/020.png",
+   "skor": 1.5532207489013672
+  },
+  {
+   "dosya": "scratch_head/021.png",
+   "skor": 1.645620584487915
+  },
+  {
+   "dosya": "scratch_head/022.png",
+   "skor": 1.5935524702072144
+  },
+  {
+   "dosya": "scratch_head/023.png",
+   "skor": 1.6223610639572144
+  },
+  {
+   "dosya": "scratch_neck/000.png",
+   "skor": 1.768288016319275
+  },
+  {
+   "dosya": "scratch_neck/001.png",
+   "skor": 2.088601589202881
+  },
+  {
+   "dosya": "scratch_neck/002.png",
+   "skor": 1.710086703300476
+  },
+  {
+   "dosya": "scratch_neck/003.png",
+   "skor": 2.388725757598877
+  },
+  {
+   "dosya": "scratch_neck/004.png",
+   "skor": 2.184302568435669
+  },
+  {
+   "dosya": "scratch_neck/005.png",
+   "skor": 1.551517128944397
+  },
+  {
+   "dosya": "scratch_neck/006.png",
+   "skor": 2.041436195373535
+  },
+  {
+   "dosya": "scratch_neck/007.png",
+   "skor": 2.170542001724243
+  },
+  {
+   "dosya": "scratch_neck/008.png",
+   "skor": 2.2390377521514893
+  },
+  {
+   "dosya": "scratch_neck/009.png",
+   "skor": 2.2241458892822266
+  },
+  {
+   "dosya": "scratch_neck/010.png",
+   "skor": 2.0283050537109375
+  },
+  {
+   "dosya": "scratch_neck/011.png",
+   "skor": 1.6141074895858765
+  },
+  {
+   "dosya": "scratch_neck/012.png",
+   "skor": 1.9865024089813232
+  },
+  {
+   "dosya": "scratch_neck/013.png",
+   "skor": 2.143855094909668
+  },
+  {
+   "dosya": "scratch_neck/014.png",
+   "skor": 2.0618410110473633
+  },
+  {
+   "dosya": "scratch_neck/015.png",
+   "skor": 2.3004839420318604
+  },
+  {
+   "dosya": "scratch_neck/016.png",
+   "skor": 2.21055269241333
+  },
+  {
+   "dosya": "scratch_neck/017.png",
+   "skor": 1.8383917808532715
+  },
+  {
+   "dosya": "scratch_neck/018.png",
+   "skor": 2.189046621322632
+  },
+  {
+   "dosya": "scratch_neck/019.png",
+   "skor": 2.1626272201538086
+  },
+  {
+   "dosya": "scratch_neck/020.png",
+   "skor": 2.042628526687622
+  },
+  {
+   "dosya": "scratch_neck/021.png",
+   "skor": 1.790769100189209
+  },
+  {
+   "dosya": "scratch_neck/022.png",
+   "skor": 1.9877790212631226
+  },
+  {
+   "dosya": "scratch_neck/023.png",
+   "skor": 1.8824406862258911
+  },
+  {
+   "dosya": "scratch_neck/024.png",
+   "skor": 2.2334585189819336
+  },
+  {
+   "dosya": "thread_side/000.png",
+   "skor": 1.3184157609939575
+  },
+  {
+   "dosya": "thread_side/001.png",
+   "skor": 1.535696029663086
+  },
+  {
+   "dosya": "thread_side/002.png",
+   "skor": 1.765889048576355
+  },
+  {
+   "dosya": "thread_side/003.png",
+   "skor": 1.648642897605896
+  },
+  {
+   "dosya": "thread_side/004.png",
+   "skor": 1.376012921333313
+  },
+  {
+   "dosya": "thread_side/005.png",
+   "skor": 1.8099637031555176
+  },
+  {
+   "dosya": "thread_side/006.png",
+   "skor": 1.688759207725525
+  },
+  {
+   "dosya": "thread_side/007.png",
+   "skor": 1.7159228324890137
+  },
+  {
+   "dosya": "thread_side/008.png",
+   "skor": 1.4319356679916382
+  },
+  {
+   "dosya": "thread_side/009.png",
+   "skor": 1.4196666479110718
+  },
+  {
+   "dosya": "thread_side/010.png",
+   "skor": 1.5149213075637817
+  },
+  {
+   "dosya": "thread_side/011.png",
+   "skor": 1.4921849966049194
+  },
+  {
+   "dosya": "thread_side/012.png",
+   "skor": 1.5868470668792725
+  },
+  {
+   "dosya": "thread_side/013.png",
+   "skor": 1.438775897026062
+  },
+  {
+   "dosya": "thread_side/014.png",
+   "skor": 1.6846017837524414
+  },
+  {
+   "dosya": "thread_side/015.png",
+   "skor": 1.4862947463989258
+  },
+  {
+   "dosya": "thread_side/016.png",
+   "skor": 1.5749510526657104
+  },
+  {
+   "dosya": "thread_side/017.png",
+   "skor": 1.78167724609375
+  },
+  {
+   "dosya": "thread_side/018.png",
+   "skor": 1.58436119556427
+  },
+  {
+   "dosya": "thread_side/019.png",
+   "skor": 1.3651833534240723
+  },
+  {
+   "dosya": "thread_side/020.png",
+   "skor": 1.3486112356185913
+  },
+  {
+   "dosya": "thread_side/021.png",
+   "skor": 1.506403923034668
+  },
+  {
+   "dosya": "thread_side/022.png",
+   "skor": 1.5542641878128052
+  },
+  {
+   "dosya": "thread_top/000.png",
+   "skor": 1.807068109512329
+  },
+  {
+   "dosya": "thread_top/001.png",
+   "skor": 1.9659947156906128
+  },
+  {
+   "dosya": "thread_top/002.png",
+   "skor": 1.9556868076324463
+  },
+  {
+   "dosya": "thread_top/003.png",
+   "skor": 1.592546820640564
+  },
+  {
+   "dosya": "thread_top/004.png",
+   "skor": 1.8898253440856934
+  },
+  {
+   "dosya": "thread_top/005.png",
+   "skor": 2.056302070617676
+  },
+  {
+   "dosya": "thread_top/006.png",
+   "skor": 1.9409759044647217
+  },
+  {
+   "dosya": "thread_top/007.png",
+   "skor": 2.230421304702759
+  },
+  {
+   "dosya": "thread_top/008.png",
+   "skor": 1.6266230344772339
+  },
+  {
+   "dosya": "thread_top/009.png",
+   "skor": 1.6325414180755615
+  },
+  {
+   "dosya": "thread_top/010.png",
+   "skor": 1.7079795598983765
+  },
+  {
+   "dosya": "thread_top/011.png",
+   "skor": 1.9072058200836182
+  },
+  {
+   "dosya": "thread_top/012.png",
+   "skor": 1.5893986225128174
+  },
+  {
+   "dosya": "thread_top/013.png",
+   "skor": 1.7733289003372192
+  },
+  {
+   "dosya": "thread_top/014.png",
+   "skor": 1.8206325769424438
+  },
+  {
+   "dosya": "thread_top/015.png",
+   "skor": 1.5853372812271118
+  },
+  {
+   "dosya": "thread_top/016.png",
+   "skor": 1.6570098400115967
+  },
+  {
+   "dosya": "thread_top/017.png",
+   "skor": 1.5632145404815674
+  },
+  {
+   "dosya": "thread_top/018.png",
+   "skor": 1.7694040536880493
+  },
+  {
+   "dosya": "thread_top/019.png",
+   "skor": 2.0926456451416016
+  },
+  {
+   "dosya": "thread_top/020.png",
+   "skor": 2.0511128902435303
+  },
+  {
+   "dosya": "thread_top/021.png",
+   "skor": 1.9827643632888794
+  },
+  {
+   "dosya": "thread_top/022.png",
+   "skor": 1.6676416397094727
+  }
+ ]
+}
