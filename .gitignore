@@ -1,0 +1,11 @@
+.DS_Store
+.venv/
+__pycache__/
+# büyük dosyalar: agirlik_hazirla.py ile yeniden üretilir
+agirliklar/
+sonuclar/**/*.pt
+sonuclar/**/*.npz
+# MVTec AD görüntüleri içerir (CC BY-NC-SA 4.0): paylaşım kararı verilene kadar depo dışında
+sonuclar/**/*.jpg
+gorseller/
+mvtec-ad-inceleme.html

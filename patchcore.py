@@ -1,0 +1,233 @@
+"""PatchCore (Roth ve diğerleri, CVPR 2022) - sade bir uygulama.
+
+Fikir: yalnız sağlam ürünlerin küçük parçalarını (patch) hafızaya al. Yeni bir
+görüntüde hafızadaki hiçbir parçaya benzemeyen yer varsa orası kusurludur.
+
+Kullanım:
+    python patchcore.py --kategori screw --boyut 256 --kirp 224 --coreset 0.01
+"""
+import argparse
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from PIL import Image
+from scipy.ndimage import gaussian_filter, label
+from sklearn.metrics import roc_auc_score
+from torchvision.models import wide_resnet50_2
+
+KOK = Path(__file__).resolve().parent
+VERI = KOK.parent / "dataset"
+AGIRLIK = KOK / "agirliklar" / "wide_resnet50_2.pt"
+ORT = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
+STD = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
+
+
+def cihaz_sec():
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    return torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+
+
+# --- veri -------------------------------------------------------------------
+def ortadan_kirp(img, k):
+    w, h = img.size
+    x, y = (w - k) // 2, (h - k) // 2
+    return img.crop((x, y, x + k, y + k))
+
+
+def goruntu_oku(yol, boyut, kirp):
+    img = Image.open(yol).convert("RGB").resize((boyut, boyut), Image.BILINEAR)
+    if kirp < boyut:
+        img = ortadan_kirp(img, kirp)
+    x = torch.from_numpy(np.array(img)).permute(2, 0, 1).float() / 255
+    return (x - ORT) / STD
+
+
+def maske_oku(yol, boyut, kirp):
+    if yol is None:
+        return np.zeros((kirp, kirp), bool)
+    img = Image.open(yol).convert("L").resize((boyut, boyut), Image.NEAREST)
+    if kirp < boyut:
+        img = ortadan_kirp(img, kirp)
+    return np.array(img) > 127
+
+
+def test_listesi(kok):
+    liste = []
+    for yol in sorted((kok / "test").glob("*/*.png")):
+        tur = yol.parent.name
+        maske = None if tur == "good" else kok / "ground_truth" / tur / f"{yol.stem}_mask.png"
+        liste.append((yol, tur, maske))
+    return liste
+
+
+# --- özellik çıkarma ---------------------------------------------------------
+class Ozellik(torch.nn.Module):
+    """ImageNet'te eğitilmiş ağın 2. ve 3. bloklarından parça özellikleri."""
+
+    def __init__(self):
+        super().__init__()
+        ag = wide_resnet50_2(weights=None)
+        ag.load_state_dict(torch.load(AGIRLIK, map_location="cpu", weights_only=True))
+        self.govde = torch.nn.Sequential(ag.conv1, ag.bn1, ag.relu, ag.maxpool, ag.layer1)
+        self.blok2, self.blok3 = ag.layer2, ag.layer3
+        self.eval().requires_grad_(False)
+
+    def forward(self, x):
+        a = self.blok2(self.govde(x))
+        b = self.blok3(a)
+        # her parçaya komşularının ortalamasını kat
+        a, b = (F.avg_pool2d(t, 3, 1, 1) for t in (a, b))
+        b = F.interpolate(b, size=a.shape[-2:], mode="bilinear", align_corners=False)
+        # makaledeki 1024 boyuta indirme: 3. bloğun kanalları ikişer ortalanır,
+        # böylece küçük ayrıntıyı gören 2. blok uzaklıkta daha ağır basar
+        b = b.unflatten(1, (-1, 2)).mean(2)
+        return torch.cat([a, b], 1)  # N x 1024 x H x W
+
+
+@torch.inference_mode()
+def parcalari_topla(model, yollar, boyut, kirp, cihaz, grup=16):
+    parca = []
+    for i in range(0, len(yollar), grup):
+        x = torch.stack([goruntu_oku(y, boyut, kirp) for y in yollar[i:i + grup]]).to(cihaz)
+        o = model(x)
+        parca.append(o.permute(0, 2, 3, 1).reshape(-1, o.shape[1]).half().cpu())
+    return torch.cat(parca)
+
+
+# --- hafıza: coreset seçimi --------------------------------------------------
+@torch.inference_mode()
+def coreset_sec(ozellik, oran, cihaz, tohum=0):
+    """Açgözlü k-center: her adımda seçilenlere en uzak parçayı ekle."""
+    uret = torch.Generator().manual_seed(tohum)
+    n, d = ozellik.shape
+    yansit = (torch.randn(d, 128, generator=uret) / 128 ** 0.5).to(cihaz)
+    z = torch.cat([p.to(cihaz).float() @ yansit for p in ozellik.split(50_000)])
+    kare = (z * z).sum(1)
+    adet = max(1, int(n * oran))
+    sec = torch.randint(n, (1,), generator=uret).to(cihaz)
+    uzak = torch.full((n,), float("inf"), device=cihaz)
+    secilen = []
+    for _ in range(adet):
+        secilen.append(sec)
+        c = z[sec]
+        uzak = torch.minimum(uzak, kare + (c * c).sum() - 2 * (z @ c.T).squeeze(1))
+        sec = uzak.argmax().view(1)
+    return ozellik[torch.cat(secilen).cpu()]
+
+
+@torch.inference_mode()
+def en_yakin(sorgu, hafiza, hafiza_kare):
+    uz = (sorgu * sorgu).sum(1, keepdim=True) + hafiza_kare - 2 * sorgu @ hafiza.T
+    return uz.min(1).values.clamp_min(0).sqrt()
+
+
+class PatchCore:
+    def __init__(self, model, hafiza, boyut, kirp, cihaz):
+        self.model, self.boyut, self.kirp, self.cihaz = model, boyut, kirp, cihaz
+        self.hafiza = hafiza.to(cihaz).float()
+        self.kare = (self.hafiza ** 2).sum(1)
+
+    @torch.inference_mode()
+    def tahmin(self, yol):
+        """Görüntü skoru ve piksel ısı haritası."""
+        x = goruntu_oku(yol, self.boyut, self.kirp)[None].to(self.cihaz)
+        o = self.model(x)
+        h, w = o.shape[-2:]
+        uz = en_yakin(o[0].permute(1, 2, 0).reshape(h * w, -1), self.hafiza, self.kare)
+        harita = F.interpolate(uz.view(1, 1, h, w), size=(self.kirp, self.kirp),
+                               mode="bilinear", align_corners=False)[0, 0].cpu().numpy()
+        return float(uz.max()), gaussian_filter(harita, sigma=4)
+
+
+# --- ölçüm -------------------------------------------------------------------
+def au_pro(haritalar, maskeler, fpr_sinir=0.3):
+    """Her kusur bölgesini eşit sayan yer bulma skoru (0-1)."""
+    temiz = np.sort(np.concatenate([h[~m] for h, m in zip(haritalar, maskeler)]))
+    esikler = temiz[::-1][np.linspace(0, int(len(temiz) * fpr_sinir) - 1, 400).astype(int)]
+    fpr = 1 - np.searchsorted(temiz, esikler, "left") / len(temiz)
+    kapsama = []
+    for h, m in zip(haritalar, maskeler):
+        etiket, adet = label(m, structure=np.ones((3, 3)))
+        for k in range(1, adet + 1):
+            v = np.sort(h[etiket == k])
+            kapsama.append(1 - np.searchsorted(v, esikler, "left") / len(v))
+    fpr, pro = np.r_[0, fpr], np.r_[0, np.mean(kapsama, 0)]
+    tut = fpr <= fpr_sinir
+    return float(np.trapezoid(pro[tut], fpr[tut]) / fpr[tut][-1])
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--kategori", default="screw")
+    p.add_argument("--boyut", type=int, default=256)
+    p.add_argument("--kirp", type=int, default=224)
+    p.add_argument("--coreset", type=float, default=0.01)
+    p.add_argument("--dogrulama", type=int, default=0,
+                   help="eşik seçmek için eğitimden ayrılacak sağlam görüntü sayısı")
+    p.add_argument("--tohum", type=int, default=0)
+    p.add_argument("--ad", default=None)
+    a = p.parse_args()
+
+    cihaz = cihaz_sec()
+    kok = VERI / a.kategori
+    egitim = sorted((kok / "train" / "good").glob("*.png"))
+    test = test_listesi(kok)
+    karisik = np.random.default_rng(a.tohum).permutation(len(egitim))
+    dogrulama = [egitim[i] for i in karisik[:a.dogrulama]]
+    egitim = [egitim[i] for i in sorted(karisik[a.dogrulama:])]
+
+    model = Ozellik().to(cihaz)
+    t0 = time.time()
+    ozellik = parcalari_topla(model, egitim, a.boyut, a.kirp, cihaz)
+    t1 = time.time()
+    hafiza = coreset_sec(ozellik, a.coreset, cihaz, a.tohum)
+    t2 = time.time()
+    print(f"{cihaz}: {len(egitim)} görüntü, {len(ozellik)} parça -> hafıza {len(hafiza)} | "
+          f"özellik {t1 - t0:.0f} sn, coreset {t2 - t1:.0f} sn", flush=True)
+
+    pc = PatchCore(model, hafiza, a.boyut, a.kirp, cihaz)
+    pc.tahmin(test[0][0])  # ısınma
+    esik = max((pc.tahmin(y)[0] for y in dogrulama), default=None)
+    skor, harita, maske, sure = [], [], [], []
+    for yol, _, m in test:
+        t = time.perf_counter()
+        s, h = pc.tahmin(yol)
+        sure.append(time.perf_counter() - t)
+        skor.append(s)
+        harita.append(h)
+        maske.append(maske_oku(m, a.boyut, a.kirp))
+    skor = np.array(skor)
+    tur = np.array([t for _, t, _ in test])
+    hatali = tur != "good"
+
+    sonuc = dict(
+        ayar=vars(a), cihaz=str(cihaz), egitim=len(egitim), hafiza=len(hafiza),
+        goruntu_auroc=roc_auc_score(hatali, skor),
+        piksel_auroc=roc_auc_score(np.stack(maske).ravel(), np.stack(harita).ravel()),
+        au_pro=au_pro(harita, maske),
+        tur_auroc={t: roc_auc_score(hatali[(tur == t) | ~hatali], skor[(tur == t) | ~hatali])
+                   for t in sorted(set(tur[hatali]))},
+        ms_ortanca=1000 * float(np.median(sure)),
+        kirpmada_kaybolan_kusur=int(sum(not m.any() for m, h in zip(maske, hatali) if h)),
+    )
+    if esik is not None:
+        sonuc["esik"] = esik
+        sonuc["yakalanan"] = f"{int((skor[hatali] > esik).sum())}/{int(hatali.sum())}"
+        sonuc["yanlis_alarm"] = f"{int((skor[~hatali] > esik).sum())}/{int((~hatali).sum())}"
+    ad = a.ad or f"{a.kategori}_{a.boyut}_{a.kirp}_c{a.coreset:g}_d{a.dogrulama}_t{a.tohum}"
+    cikti = KOK / "sonuclar" / ad
+    cikti.mkdir(parents=True, exist_ok=True)
+    print(json.dumps(sonuc, indent=1, ensure_ascii=False))
+    sonuc["skorlar"] = [dict(dosya=f"{t}/{y.name}", skor=float(s)) for (y, t, _), s in zip(test, skor)]
+    (cikti / "sonuc.json").write_text(json.dumps(sonuc, indent=1, ensure_ascii=False))
+    np.savez_compressed(cikti / "haritalar.npz", harita=np.stack(harita).astype(np.float16))
+    torch.save(dict(hafiza=hafiza, ayar=vars(a), esik=esik), cikti / "model.pt")
+
+
+if __name__ == "__main__":
+    main()
