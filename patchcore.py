@@ -66,8 +66,14 @@ def en_buyuk_parca(m):
     return ndimage.binary_fill_holes(etiket == 1 + np.bincount(etiket.ravel())[1:].argmax())
 
 
+def zemin_koyu(gri):
+    """Görüntünün kenarları koyu taraftaysa zemin koyudur."""
+    kenar = np.concatenate([gri[:5].ravel(), gri[-5:].ravel(), gri[:, :5].ravel(), gri[:, -5:].ravel()])
+    return np.median(kenar) <= otsu(gri)
+
+
 def urun_bul(img):
-    """Açık zemindeki ürünün maskesi. Gölgeyi ve tozu dışarıda bırakır, küçük bir pay ekler."""
+    """Düz zemindeki ürünün maskesi. Gölgeyi ve tozu dışarıda bırakır, küçük bir pay ekler."""
     gri = gaussian_filter(np.array(img.convert("L")).astype(np.float32), 0.7)
     k = gri.shape[0] / 320  # adımlar 320 piksele göre ayarlandı
 
@@ -78,6 +84,8 @@ def urun_bul(img):
     def genislet(m, n):
         return ndimage.binary_dilation(m, iterations=max(1, round(n * k)))
 
+    if zemin_koyu(gri):  # koyu zeminde gölge görünmez, parlak olan en büyük parça yeter
+        return genislet(en_buyuk_parca(kapat(gri > otsu(gri), 4)), 3)
     # 1) kaba bölge: zeminden koyu olan her şey (gölge dahil)
     kaba = en_buyuk_parca(kapat(gri <= otsu(gri), 4))
     if not kaba.any():
@@ -91,12 +99,22 @@ def urun_bul(img):
     return genislet(en_buyuk_parca(ince), 3)
 
 
-def arka_plani_sil(img, zemin=200):
-    """Ürünün dışını düz griyle doldurur. Görüntüyü ve maskeyi döndürür."""
+def arka_plani_sil(img):
+    """Ürünün dışını düz bir tonla doldurur. Görüntüyü ve maskeyi döndürür."""
     m = urun_bul(img)
     x = np.array(img)
-    x[~m] = zemin
+    x[~m] = 20 if zemin_koyu(np.array(img.convert("L"))) else 200
     return Image.fromarray(x), m
+
+
+def maske_kararli(yollar, boyut, kirp):
+    """Arka plan silme bu üründe güvenli mi? Yalnız sağlam eğitim görüntülerine bakar.
+
+    Ürünün kapladığı alan görüntüden görüntüye %10'dan az oynuyorsa maske ürünü doğru buluyordur.
+    """
+    alan = np.array([urun_bul(goruntu_ac(y, boyut, kirp)).mean() for y in yollar])
+    ortanca = np.median(alan)
+    return bool(ortanca < 0.9 and np.ptp(alan) / ortanca < 0.1)
 
 
 def parca_maskesi(maske, h, w):
@@ -256,6 +274,7 @@ def main():
     p.add_argument("--hedef", type=float, default=0.01,
                    help="--kat ile: sağlam ürünlerde razı olunan yanlış alarm oranı")
     p.add_argument("--arkasiz", action="store_true", help="arka planı sil, yalnız ürüne bak")
+    p.add_argument("--oto", action="store_true", help="arka planı yalnız ürün maskesi kararlıysa sil")
     p.add_argument("--parlaklik", type=float, default=1.0, help="görüntüyü bu sayıyla çarp (1 = dokunma)")
     p.add_argument("--gama", type=float, default=1.0, help="1'den küçükse koyu yerleri açar (1 = dokunma)")
     p.add_argument("--hafiza", type=int, default=None,
@@ -274,6 +293,10 @@ def main():
     dogrulama = [egitim[i] for i in karisik[:a.dogrulama]]
     egitim = [egitim[i] for i in sorted(karisik[a.dogrulama:])]
 
+    if a.oto:
+        a.arkasiz = maske_kararli(egitim, a.boyut, a.kirp)
+        print("arka plan:", "silinecek" if a.arkasiz else "olduğu gibi kalacak", flush=True)
+
     model = Ozellik().to(cihaz)
     t0 = time.time()
     parcalar = parcalari_topla(model, egitim, a.boyut, a.kirp, cihaz, a.arkasiz, (a.parlaklik, a.gama))
@@ -284,6 +307,7 @@ def main():
     t2 = time.time()
     print(f"{cihaz}: {len(egitim)} görüntü, {len(ozellik)} parça -> hafıza {len(hafiza)} | "
           f"özellik {t1 - t0:.0f} sn, coreset {t2 - t1:.0f} sn", flush=True)
+    del ozellik  # aynı parçalar "parcalar" içinde duruyor, bellekte iki kez kalmasın
 
     pc = PatchCore(model, hafiza, a.boyut, a.kirp, cihaz, a.arkasiz, (a.parlaklik, a.gama))
     pc.tahmin(test[0][0])  # ısınma
