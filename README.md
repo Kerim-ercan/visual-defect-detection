@@ -1,16 +1,38 @@
 # Visual Defect Detection
 
-Finds defects in product photos and shows where they are. The model learns **only from good parts**, so it needs no labelled defects. It is a compact PyTorch implementation of [PatchCore](https://arxiv.org/abs/2106.08265), tested on all 15 categories of [MVTec AD](https://www.mvtec.com/company/research/datasets/mvtec-ad). Screws are studied in detail.
+**Finds defects in product photos and shows where they are, after seeing only good parts.**
 
-> **Türkçe özet:** Ürün fotoğraflarında kusur bulan ve yerini gösteren bir kalite kontrol projesi. Model yalnız sağlam ürünlerden öğrenir. 15 ürün türünde ortalama AUROC 99,4. Makalenin ayarıyla çalıştırınca makaledeki ortalamanın aynısını (99,0) veriyor. Vidada arka planı silmek yanlış alarmları 5/123'ten 0/123'e indirdi.
+In a factory, good parts are easy to photograph and defects are rare and never look the same twice. So this model is not trained on defects at all. It remembers what good parts look like and raises an alarm when a new photo contains something it has never seen.
+
+It is a compact PyTorch implementation of [PatchCore](https://arxiv.org/abs/2106.08265), written without an anomaly detection library and tested on all 15 product categories of [MVTec AD](https://www.mvtec.com/company/research/datasets/mvtec-ad), the standard benchmark for this task.
 
 ![One defect from each of the 15 categories with its anomaly map](docs/categories.jpg)
 
 *Green: the labelled defect. Orange: where the model sees a problem. Each example is the defect with the median score in its category, not the best-looking one.*
 
+## At a glance
+
+| | |
+|---|---|
+| Separating good from defective photos (average image AUROC) | **99.4** out of 100 |
+| Defects caught | **1120 of 1258** (89%) |
+| Good products flagged by mistake | **23 of 467** (5%, the target was 1%) |
+| Same setup as the paper | **99.0**, the paper reports 99.0 |
+| Speed on an RTX 3060 Ti | about 70 ms per image |
+
+> **Türkçe özet:** Ürün fotoğraflarında kusur bulan ve yerini gösteren bir kalite kontrol projesi. Model kusurlu örnek görmez, yalnız sağlam ürünlerden öğrenir. PatchCore yöntemi hazır bir anomali kütüphanesi kullanılmadan PyTorch ile yazıldı ve MVTec AD'nin 15 ürün türünün tamamında test edildi: ortalama AUROC 99,4, kusurların %89'u yakalandı. Makalenin ayarında sonuç makaleyle aynı (99,0). Hataların nedenleri tek tek araştırıldı. Örneğin halıda yanlış alarmların kumaşın yönünden geldiği bulundu ve üç denemenin toplamında 84 sağlam görüntüde 37'den 4'e indirildi.
+
+## How it works
+
+1. **Remove the background, if it is safe.** Otsu thresholding separates the product from a plain light or dark surface. On a light surface, edge strength also separates the product from its soft shadow. Everything else is painted in one flat tone.
+2. **Describe the image in small patches.** A WideResNet-50 pretrained on ImageNet turns each patch into a feature vector.
+3. **Build the memory.** Greedy coreset selection keeps 22,400 representative patches from the good parts.
+4. **Score.** A patch that is far from everything in memory is suspicious. The highest patch score is the image score, and the patch scores form the anomaly map.
+5. **Set the alarm threshold.** 5-fold cross-validation on the good training images picks the threshold for a 1% false alarm target. No defective image is used.
+
 ## Results on all 15 categories
 
-One setting for every product: 320 px, 22,400 patches in memory, threshold from good training images at a 1% false alarm target. One run per category on an RTX 3060 Ti.
+One setting for every product: 320 px, 22,400 patches in memory. One run per category on an RTX 3060 Ti. The last column repeats the paper's setup (224 px, 1% of the patches in memory).
 
 | Category | Background removed | Image AUROC | AU-PRO | Defects caught | False alarms | Paper setup: this code / paper |
 |---|---|---|---|---|---|---|
@@ -31,12 +53,34 @@ One setting for every product: 320 px, 22,400 patches in memory, threshold from 
 | Zipper |  | 99.6 | 97.2 | 118/119 (99%) | 2/32 | 99.6 / 99.2 |
 | **All** | | **99.4** | **94.4** | **1120/1258 (89%)** | **23/467** | **99.0 / 99.0** |
 
-- **The implementation matches the paper.** With the paper's 224 px setup and a 1% memory bank, the average is the same.
-- **The 1% false alarm target does not hold everywhere.** Carpet and leather cause 19 of the 23 false alarms. See [what goes wrong](#what-goes-wrong-and-why).
+The 1% false alarm target does not hold everywhere: carpet and leather cause 19 of the 23 false alarms. The next section explains why.
 
-### When is it safe to remove the background?
+## What went wrong, and what I tried
 
-Removing the background only helps if the product is found correctly. The `--oto` option decides this from good training images: it removes the background only if the product area varies by less than 10% between images. It picked screw, pill, metal nut and toothbrush, and left the textures and cluttered scenes alone.
+I looked at every error and tested the likely causes one by one. Several of my first guesses were wrong.
+
+### Carpet: solved with rotated copies
+
+11 of 28 good carpets raised an alarm. In 10 of them the fabric lies about 90° rotated compared with the training photos. Totals over three runs:
+
+| Change | Image AUROC | Defects caught | False alarms | Outcome |
+|---|---|---|---|---|
+| Baseline | 98.9 | 262/267 | 37/84 | |
+| Gamma 0.7 on all images | 98.9 | 262/267 | 33/84 | No clear gain: single runs vary by about this much |
+| 512 px instead of 320 px | 98.2 | 252/267 | 8/84 | Fewer false alarms, but visible stains are missed |
+| **Add training copies rotated by 90°** | **99.8** | **260/267** | **4/84** | Kept as the best carpet setting (`--dondur 90`) |
+
+A photo and its rotated copy are always held out together when the threshold is set. The 15-category table above still shows carpet without the copies.
+
+### Leather: brightness was not the cause
+
+8 of 32 good leather photos raised an alarm. They are about 15% brighter than the training photos, so I added darker and brighter training copies. It barely helped: 18 of 96 false alarms over three runs before, 15 with brightness copies and 16 with gamma copies. All defects are caught in every run.
+
+In 31 of the 32 good photos the most suspicious patch lies close to the image border, so a border effect is the more likely cause. This is not fixed yet.
+
+### Background removal: only when it is safe
+
+It only helps if the product is found correctly. The `--oto` option decides this from good training images: it removes the background only if the product area varies by less than 10% between images. It picked screw, pill, metal nut and toothbrush, and left the textures and cluttered scenes alone.
 
 | Category | Image AUROC: before → after | Defects caught | False alarms |
 |---|---|---|---|
@@ -46,18 +90,21 @@ Removing the background only helps if the product is found correctly. The `--oto
 
 All three toothbrush false alarms came from a fibre lying in the corner of the photo. The metal nut got slightly worse, mostly on bent parts. There is also a cost in locating the defect: AU-PRO fell from 96.8 to 94.9 on the pill and from 96.4 to 91.1 on the metal nut.
 
-### What goes wrong, and why
+### Missed defects: mostly just below the threshold
 
-- **Carpet: 11 of 28 good images raise an alarm.** In 10 of them the fabric lies about 90° rotated compared with the training images. Rotating those 11 images back leaves 3 alarms. Rotating the other 17 creates 6 new ones. Adding copies of the training images rotated by 90° (`--dondur 90`) solves most of it: over three runs, false alarms fall from 37 of 84 to 4 of 84, and 260 instead of 262 of 267 defects are caught. The idea came from looking at the test errors, so this number may be slightly optimistic. The table above still shows the run without the copies.
-- **Leather: 8 of 32.** The test photos are about 15% brighter than the training photos, but that is not the main cause: adding darker and brighter copies to the training set barely helped (18 of 96 false alarms over three runs before, 15 after). In 31 of the 32 good photos the most suspicious patch lies close to the image border, so a border effect is the likely cause. It is not fixed yet.
-- **Cable: 10 of 12 swapped cables are missed.** Two wires have the same colour. In 9 of the 10 misses the anomaly map does point at the wrong wire, but the score stays just below the threshold. Each small patch looks almost normal on its own, and PatchCore scores an image by its single most unusual patch.
-- **Pill: only 64% caught.** Good pills have natural red speckles that differ from pill to pill, which probably pushes the threshold up.
+138 defects are missed across all categories. In 119 of them the most suspicious spot is on the real defect, and in 113 the score is within 10% of the threshold. The model usually looks at the right place but is not sure enough.
 
-**Most misses are a threshold problem, not a localisation problem.** Across all categories 138 defects are missed. In 119 of them the most suspicious spot is on the real defect, and in 113 the score is within 10% of the threshold.
+- **Pill: 64% caught.** Good pills have natural red speckles that differ from pill to pill, which probably pushes the threshold up.
+- **Cable: 10 of 12 swapped cables are missed.** Two wires have the same colour. In 9 of the 10 misses the anomaly map does point at the wrong wire, but each small patch looks almost normal on its own, and PatchCore scores an image by its single most unusual patch.
 
 ## Screws in detail
 
+Screws were the first category and were studied in the most depth.
+
 ![Four defective screws: input, background removed, anomaly map](docs/examples.jpg)
+
+<details>
+<summary><b>Image size, threshold choice and experiments on screws</b></summary>
 
 320 good training images. The test set has 119 defective and 41 good screws. Each number covers 3 runs with different random seeds on that same test set, so the totals are out of 357 and 123.
 
@@ -70,7 +117,7 @@ Time is measured on an Apple M4 laptop, one image at a time, including file read
 
 **Second machine.** On an RTX 3060 Ti the same 320 px runs give 99.5 AUROC, 298/357 caught and 0/123 false alarms, at ~70 ms per image. The small difference comes from floating-point rounding, which changes which patches are kept in memory.
 
-### Choosing the threshold
+#### Choosing the threshold
 
 The alarm threshold is set with 5-fold cross-validation on good training images only. I fixed the target at 1% false alarms before looking at the test results. A looser target catches more defects:
 
@@ -82,7 +129,7 @@ The alarm threshold is set with 5-fold cross-validation on good training images 
 
 The right row depends on what costs more: shipping a bad part or re-checking a good one.
 
-### What worked and what did not
+#### What worked and what did not
 
 All rows use 320 px, 280 training images, and a threshold from 40 held-out good images. Values are over the same 3 splits.
 
@@ -96,12 +143,7 @@ All rows use 320 px, 280 training images, and a threshold from 40 held-out good 
 
 In the baseline, the most suspicious spot was in the background for 8 to 12 of the 41 good screws. That is why removing the background helped.
 
-## How it works
-
-1. **Remove the background, if it is safe.** Otsu thresholding separates the product from a plain light or dark surface. On a light surface, edge strength also separates the product from its soft shadow. Everything else is painted in one flat tone.
-2. **Extract features.** A WideResNet-50 pretrained on ImageNet describes each small patch of the image.
-3. **Build the memory.** Greedy coreset selection keeps 22,400 representative patches from the good parts.
-4. **Score.** A patch that is far from everything in memory is suspicious. The highest patch score is the image score, and the patch scores form the anomaly map.
+</details>
 
 ## Run it
 
@@ -116,23 +158,23 @@ python agirlik_hazirla.py
 
 `agirlik_hazirla.py` downloads the pretrained weights (138 MB) and verifies their checksum.
 
-Download MVTec AD from the [official page](https://www.mvtec.com/company/research/datasets/mvtec-ad) and point to the folder that contains `screw/`:
+Download MVTec AD from the [official page](https://www.mvtec.com/company/research/datasets/mvtec-ad) and point to the folder that contains `screw/`. Then test any category and let the code decide about the background:
 
 ```bash
 export MVTEC_AD=/path/to/mvtec_ad
-python patchcore.py --boyut 320 --kirp 320 --hafiza 22400 --kat 5 --arkasiz
-python gorsellestir.py screw_320_320_h22400_k5_t0_arkasiz
-python ozet.py
-```
-
-The first command trains and tests, the second draws example results, and the third lists all saved runs. For another category, let the code decide about the background:
-
-```bash
 python patchcore.py --kategori bottle --boyut 320 --kirp 320 --hafiza 22400 --kat 5 --oto
 python kategoriler.py --ciz
 ```
 
-`kategoriler.py` prints the 15-category table. With `--ciz` it also draws the categories you have run yourself. Code comments and option names are in Turkish:
+`kategoriler.py` prints the 15-category table. With `--ciz` it also draws the categories you have run yourself. Two more examples, the best carpet setting and the screw test with its pictures:
+
+```bash
+python patchcore.py --kategori carpet --boyut 320 --kirp 320 --hafiza 22400 --kat 5 --dondur 90
+python patchcore.py --kategori screw --boyut 320 --kirp 320 --hafiza 22400 --kat 5 --arkasiz
+python gorsellestir.py screw_320_320_h22400_k5_t0_arkasiz
+```
+
+`python ozet.py` lists all saved runs. Code comments and option names are in Turkish:
 
 | Option | Meaning |
 |---|---|
@@ -140,25 +182,30 @@ python kategoriler.py --ciz
 | `--boyut`, `--kirp` | Resize and centre-crop size in pixels |
 | `--hafiza` | Number of patches kept in memory |
 | `--kat`, `--hedef` | Cross-validation folds and target false alarm rate |
+| `--oto` | Remove the background only if the product is found reliably |
 | `--arkasiz` | Always remove the background |
-| `--oto` | Remove it only if the product is found reliably |
+| `--dondur` | Add rotated training copies (90, 180, 270), for products whose direction does not matter |
+| `--parlak_kopya`, `--gama_kopya` | Add training copies with changed brightness or gamma |
+| `--parlaklik`, `--gama` | Change the brightness or gamma of every image |
 | `--tohum` | Random seed |
 
 Scores for every run are in [`sonuclar/`](sonuclar/). The 15-category runs were done two at a time, so their saved timings are slower than normal.
 
 ## Limitations
 
+- **Tested only on MVTec AD so far.** Real production photos will differ.
 - **A new camera angle or new lighting can break the threshold**, as the rotated carpet shows. It should be set again with good parts photographed under the real conditions.
-- **Small thread damage is the weak spot on screws.** At the default setting, 40 of 69 side-thread defects are caught.
+- **Some scores may be slightly optimistic.** Background removal and the rotated carpet copies are ideas that came from studying errors on the test set. New photos are needed to confirm them.
+- **Most categories were run once.** Only screw, carpet and leather were run three times.
 - **Background removal needs a plain surface.**
-- **The scores may be slightly optimistic.** The idea of removing the background, and its extension to dark surfaces, came from studying errors on the test set. New photos are needed to confirm it.
-- **Each category except screw was run once.**
+- **Small thread damage is the weak spot on screws.** At the default setting, 40 of 69 side-thread defects are caught.
 
 ## Next steps
 
+- A live demo that anyone can try
+- Test on photos of my own parts
 - Compare with a supervised YOLO detector, including a defect type it has never seen
-- Test on my own screw photos
-- Export to ONNX and run inference in C++
+- Fix the border effect on leather
 
 ## Data and licence
 
