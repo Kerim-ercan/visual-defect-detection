@@ -57,7 +57,7 @@ The 1% false alarm target does not hold everywhere: carpet and leather cause 19 
 
 ### Compared with the paper
 
-Averages over the 15 categories. Each row adds one step to the row above it.
+Averages over the 15 categories. A row that starts with + adds one step to the row above it.
 
 | Setup | Image AUROC | AU-PRO | Errors in 1725 images* |
 |---|---|---|---|
