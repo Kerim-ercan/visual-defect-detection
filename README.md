@@ -76,7 +76,7 @@ Averages over the 15 categories. Each row adds one step to the row above it.
 - **Rotated carpet copies** barely move the average, because they change one category. With the realistic threshold they cut the total false alarms from 23 to 14 of 467.
 - **Still behind the paper:** cable, metal nut and transistor by 0.4 to 0.6 points of image AUROC, and AU-PRO in the paper's own setup.
 
-The differences are small and each number comes from a single run. The fair summary is that a smaller network reaches the level of the paper's larger one.
+The differences are small and each of my numbers comes from a single run. The fair summary is that a smaller network reaches the level of the paper's larger one.
 
 ## What went wrong, and what I tried
 
