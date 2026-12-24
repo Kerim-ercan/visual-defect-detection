@@ -55,6 +55,29 @@ One setting for every product: 320 px, 22,400 patches in memory. One run per cat
 
 The 1% false alarm target does not hold everywhere: carpet and leather cause 19 of the 23 false alarms. The next section explains why.
 
+### Compared with the paper
+
+Averages over the 15 categories. Each row adds one step to the row above it.
+
+| Setup | Image AUROC | AU-PRO | Errors in 1725 images* |
+|---|---|---|---|
+| Paper, 224 px, 1% memory | 99.0 | 93.1 | 49 |
+| This code, same setup | 99.0 | 91.8 | 47 |
+| + 320 px and 22,400 patches | 98.7 | 95.0 | 45 |
+| + remove the background when it is safe | **99.4** | 94.5 | **39** |
+| + rotated copies for carpet | **99.4** | 94.5 | **39** |
+| *Paper, larger network (WideResNet-101, 280 px)* | 99.4 | 94.4 | not reported |
+| *Paper, three networks together, 320 px* | 99.6 | 94.9 | not reported |
+
+*\*Missed defects plus false alarms at the threshold with the best F1 score, as in the paper. That threshold is picked with the test labels. With the realistic threshold used everywhere else in this README, there are more errors.*
+
+- **Larger images** locate defects better, but did not raise the image score on their own: the toothbrush fell from 100 to 91.9.
+- **Background removal** brought most of the gain in image AUROC, mainly on screws (97.9 → 99.4) and toothbrushes (91.9 → 100).
+- **Rotated carpet copies** barely move the average, because they change one category. With the realistic threshold they cut the total false alarms from 23 to 14 of 467.
+- **Still behind the paper:** cable, metal nut and transistor by 0.4 to 0.6 points of image AUROC, and AU-PRO in the paper's own setup.
+
+The differences are small and each number comes from a single run. The fair summary is that a smaller network reaches the level of the paper's larger one.
+
 ## What went wrong, and what I tried
 
 I looked at every error and tested the likely causes one by one. Several of my first guesses were wrong.
