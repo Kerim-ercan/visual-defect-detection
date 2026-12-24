@@ -12,7 +12,7 @@ It is a compact PyTorch implementation of [PatchCore](https://arxiv.org/abs/2106
 
 ## At a glance
 
-| | |
+| Measure | Result |
 |---|---|
 | Separating good from defective photos (average image AUROC) | **99.4** out of 100 |
 | Defects caught | **1120 of 1258** (89%) |
