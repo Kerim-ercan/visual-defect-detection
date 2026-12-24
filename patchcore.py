@@ -166,11 +166,11 @@ class Ozellik(torch.nn.Module):
 
 
 @torch.inference_mode()
-def parcalari_topla(model, yollar, boyut, kirp, cihaz, arkasiz=False, isik=(1.0, 1.0), grup=16):
-    """Her görüntü için bir parça matrisi döndürür (liste)."""
+def parcalari_topla(model, yollar, boyut, kirp, cihaz, arkasiz=False, isik=(1.0, 1.0), grup=16, aci=0):
+    """Her görüntü için bir parça matrisi döndürür (liste). aci: görüntüyü önce bu kadar derece çevir."""
     parca = []
     for i in range(0, len(yollar), grup):
-        imgler = [goruntu_ac(y, boyut, kirp) for y in yollar[i:i + grup]]
+        imgler = [goruntu_ac(y, boyut, kirp).rotate(aci) for y in yollar[i:i + grup]]
         if arkasiz:
             imgler, maskeler = zip(*map(arka_plani_sil, imgler))
         o = model(torch.stack([tensore(m, *isik) for m in imgler]).to(cihaz))
@@ -207,12 +207,17 @@ def en_yakin(sorgu, hafiza, hafiza_kare):
     return uz.min(1).values.clamp_min(0).sqrt()
 
 
-def capraz_skorlar(parcalar, oran, cihaz, kat=5, tohum=0):
-    """Her sağlam görüntüyü, onu hiç görmemiş bir hafızayla puanlar."""
-    sira = np.random.default_rng(tohum).permutation(len(parcalar))
+def capraz_skorlar(parcalar, oran, cihaz, kat=5, tohum=0, kopya=1):
+    """Her sağlam görüntüyü, onu hiç görmemiş bir hafızayla puanlar.
+
+    kopya > 1: listede önce asıl görüntüler, sonra aynı sırayla döndürülmüş kopyaları vardır.
+    Bir görüntü ve kopyaları hep birlikte dışarıda kalır, yoksa hafıza onu önceden görmüş olurdu.
+    """
+    n = len(parcalar) // kopya
+    sira = np.random.default_rng(tohum).permutation(n)
     skor = np.zeros(len(parcalar))
     for k in range(kat):
-        disarida = set(sira[k::kat].tolist())
+        disarida = {i + n * j for i in sira[k::kat].tolist() for j in range(kopya)}
         h = coreset_sec(torch.cat([p for i, p in enumerate(parcalar) if i not in disarida]),
                         oran, cihaz, tohum).to(cihaz).float()
         kare = (h ** 2).sum(1)
@@ -277,6 +282,8 @@ def main():
     p.add_argument("--oto", action="store_true", help="arka planı yalnız ürün maskesi kararlıysa sil")
     p.add_argument("--parlaklik", type=float, default=1.0, help="görüntüyü bu sayıyla çarp (1 = dokunma)")
     p.add_argument("--gama", type=float, default=1.0, help="1'den küçükse koyu yerleri açar (1 = dokunma)")
+    p.add_argument("--dondur", type=int, nargs="*", default=[], choices=[90, 180, 270],
+                   help="eğitime bu açılarda döndürülmüş kopyalar ekle (yalnız yönü önemsiz ürünlerde)")
     p.add_argument("--hafiza", type=int, default=None,
                    help="hafızadaki parça sayısı (verilirse --coreset yerine geçer)")
     p.add_argument("--tohum", type=int, default=0)
@@ -299,7 +306,9 @@ def main():
 
     model = Ozellik().to(cihaz)
     t0 = time.time()
-    parcalar = parcalari_topla(model, egitim, a.boyut, a.kirp, cihaz, a.arkasiz, (a.parlaklik, a.gama))
+    parcalar = []
+    for aci in [0, *a.dondur]:
+        parcalar += parcalari_topla(model, egitim, a.boyut, a.kirp, cihaz, a.arkasiz, (a.parlaklik, a.gama), aci=aci)
     ozellik = torch.cat(parcalar)
     t1 = time.time()
     oran = min(1, a.hafiza / len(ozellik)) if a.hafiza else a.coreset
@@ -315,7 +324,7 @@ def main():
     capraz = None
     if a.kat:
         t3 = time.time()
-        capraz = capraz_skorlar(parcalar, oran, cihaz, a.kat, a.tohum)
+        capraz = capraz_skorlar(parcalar, oran, cihaz, a.kat, a.tohum, 1 + len(a.dondur))
         esik = float(np.quantile(capraz, 1 - a.hedef, method="higher"))
         print(f"çapraz doğrulama: {len(capraz)} skor, eşik {esik:.3f} | {time.time() - t3:.0f} sn", flush=True)
     skor, harita, maske, sure = [], [], [], []
@@ -346,7 +355,8 @@ def main():
         sonuc["yanlis_alarm"] = f"{int((skor[~hatali] > esik).sum())}/{int((~hatali).sum())}"
     ad = a.ad or (f"{a.kategori}_{a.boyut}_{a.kirp}_{f'h{a.hafiza}' if a.hafiza else f'c{a.coreset:g}'}"
                   f"_{f'k{a.kat}' if a.kat else f'd{a.dogrulama}'}_t{a.tohum}{'_arkasiz' if a.arkasiz else ''}"
-                  f"{f'_p{a.parlaklik:g}' if a.parlaklik != 1 else ''}{f'_g{a.gama:g}' if a.gama != 1 else ''}")
+                  f"{f'_p{a.parlaklik:g}' if a.parlaklik != 1 else ''}{f'_g{a.gama:g}' if a.gama != 1 else ''}"
+                  f"{''.join(f'_r{d}' for d in a.dondur)}")
     cikti = KOK / "sonuclar" / ad
     cikti.mkdir(parents=True, exist_ok=True)
     print(json.dumps(sonuc, indent=1, ensure_ascii=False))
