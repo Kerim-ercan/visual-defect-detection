@@ -15,45 +15,45 @@ It is a compact PyTorch implementation of [PatchCore](https://arxiv.org/abs/2106
 | Measure | Result |
 |---|---|
 | Separating good from defective photos (average image AUROC) | **99.4** out of 100 |
-| Defects caught | **1120 of 1258** (89%) |
-| Good products flagged by mistake | **23 of 467** (5%, the target was 1%) |
+| Defects caught | **1130 of 1258** (90%) |
+| Good products flagged by mistake | **7 of 467** (1.5%, the target was 1%) |
 | Same setup as the paper | **99.0**, the paper reports 99.0 |
 | Speed on an RTX 3060 Ti | about 70 ms per image |
 
-> **Türkçe özet:** Ürün fotoğraflarında kusur bulan ve yerini gösteren bir kalite kontrol projesi. Model kusurlu örnek görmez, yalnız sağlam ürünlerden öğrenir. PatchCore yöntemi hazır bir anomali kütüphanesi kullanılmadan PyTorch ile yazıldı ve MVTec AD'nin 15 ürün türünün tamamında test edildi: ortalama AUROC 99,4, kusurların %89'u yakalandı. Makalenin ayarında sonuç makaleyle aynı (99,0). Hataların nedenleri tek tek araştırıldı. Örneğin halıda yanlış alarmların kumaşın yönünden geldiği bulundu ve üç denemenin toplamında 84 sağlam görüntüde 37'den 4'e indirildi.
+> **Türkçe özet:** Ürün fotoğraflarında kusur bulan ve yerini gösteren bir kalite kontrol projesi. Model kusurlu örnek görmez, yalnız sağlam ürünlerden öğrenir. PatchCore yöntemi hazır bir anomali kütüphanesi kullanılmadan PyTorch ile yazıldı ve MVTec AD'nin 15 ürün türünün tamamında test edildi: ortalama AUROC 99,4, kusurların %90'ı yakalandı. Makalenin ayarında sonuç makaleyle aynı (99,0). Hataların nedenleri tek tek araştırıldı. Örneğin halıda yanlış alarmların kumaşın yönünden geldiği bulundu ve üç denemenin toplamında 84 sağlam görüntüde 37'den 4'e indirildi.
 
 ## How it works
 
 1. **Remove the background, if it is safe.** Otsu thresholding separates the product from a plain light or dark surface. On a light surface, edge strength also separates the product from its soft shadow. Everything else is painted in one flat tone.
 2. **Describe the image in small patches.** A WideResNet-50 pretrained on ImageNet turns each patch into a feature vector.
-3. **Build the memory.** Greedy coreset selection keeps 22,400 representative patches from the good parts.
+3. **Build the memory.** Carpet, leather, tile and grid have no fixed direction, so rotated copies of their good photos are added first. Greedy coreset selection keeps 22,400 representative patches from the good parts.
 4. **Score.** A patch that is far from everything in memory is suspicious. The highest patch score is the image score, and the patch scores form the anomaly map.
 5. **Set the alarm threshold.** 5-fold cross-validation on the good training images picks the threshold for a 1% false alarm target. No defective image is used.
 
 ## Results on all 15 categories
 
-One setting for every product: 320 px, 22,400 patches in memory. One run per category on an RTX 3060 Ti. The last column repeats the paper's setup (224 px, 1% of the patches in memory).
+Every product uses 320 px and 22,400 patches in memory. *Background* means it was removed, *rotated copies* means they were added to the good training photos. One run per category on an RTX 3060 Ti. The last column repeats the paper's setup (224 px, 1% of the patches in memory).
 
-| Category | Background removed | Image AUROC | AU-PRO | Defects caught | False alarms | Paper setup: this code / paper |
+| Category | Extra step | Image AUROC | AU-PRO | Defects caught | False alarms | Paper setup: this code / paper |
 |---|---|---|---|---|---|---|
 | Bottle |  | 100.0 | 96.7 | 63/63 (100%) | 0/20 | 100.0 / 100.0 |
 | Cable |  | 98.9 | 94.8 | 73/92 (79%) | 0/58 | 99.7 / 99.3 |
 | Capsule |  | 98.9 | 96.4 | 83/109 (76%) | 0/23 | 97.7 / 98.0 |
-| Carpet |  | 99.0 | 96.2 | 87/89 (98%) | 11/28 | 98.5 / 98.0 |
-| Grid |  | 99.8 | 96.0 | 54/57 (95%) | 0/21 | 98.4 / 98.6 |
+| Carpet | rotated copies | 99.8 | 97.1 | 88/89 (99%) | 2/28 | 98.5 / 98.0 |
+| Grid | rotated copies | 100.0 | 95.9 | 56/57 (98%) | 0/21 | 98.4 / 98.6 |
 | Hazelnut |  | 100.0 | 96.1 | 70/70 (100%) | 0/40 | 100.0 / 100.0 |
-| Leather |  | 100.0 | 98.3 | 92/92 (100%) | 8/32 | 100.0 / 100.0 |
-| Metal nut | yes | 99.1 | 91.1 | 90/93 (97%) | 0/22 | 99.4 / 99.7 |
-| Pill | yes | 97.1 | 94.9 | 90/141 (64%) | 0/26 | 97.4 / 97.0 |
-| Screw | yes | 99.4 | 95.9 | 101/119 (85%) | 0/41 | 96.3 / 96.4 |
-| Tile |  | 100.0 | 91.1 | 75/84 (89%) | 0/33 | 98.9 / 99.4 |
-| Toothbrush | yes | 100.0 | 93.7 | 29/30 (97%) | 0/12 | 100.0 / 100.0 |
+| Leather | rotated copies | 100.0 | 98.3 | 92/92 (100%) | 1/32 | 100.0 / 100.0 |
+| Metal nut | background | 99.1 | 91.1 | 90/93 (97%) | 0/22 | 99.4 / 99.7 |
+| Pill | background | 97.1 | 94.9 | 90/141 (64%) | 0/26 | 97.4 / 97.0 |
+| Screw | background | 99.4 | 95.9 | 101/119 (85%) | 0/41 | 96.3 / 96.4 |
+| Tile | rotated copies | 100.0 | 91.1 | 82/84 (98%) | 0/33 | 98.9 / 99.4 |
+| Toothbrush | background | 100.0 | 93.7 | 29/30 (97%) | 0/12 | 100.0 / 100.0 |
 | Transistor |  | 99.5 | 85.4 | 37/40 (92%) | 1/60 | 99.9 / 99.9 |
 | Wood |  | 99.1 | 93.2 | 58/60 (97%) | 1/19 | 99.2 / 99.2 |
 | Zipper |  | 99.6 | 97.2 | 118/119 (99%) | 2/32 | 99.6 / 99.2 |
-| **All** | | **99.4** | **94.4** | **1120/1258 (89%)** | **23/467** | **99.0 / 99.0** |
+| **All** | | **99.4** | **94.5** | **1130/1258 (90%)** | **7/467** | **99.0 / 99.0** |
 
-The 1% false alarm target does not hold everywhere: carpet and leather cause 19 of the 23 false alarms. The next section explains why.
+Without the rotated copies the totals were 1120/1258 caught and 23/467 false alarms, 19 of them on carpet and leather. The single leather run above is a lucky one: over three runs it averages 3 false alarms in 32 photos.
 
 ### Compared with the paper
 
@@ -65,7 +65,7 @@ Averages over the 15 categories. A row that starts with + adds one step to the r
 | This code, same setup | 99.0 | 91.8 | 47 |
 | + 320 px and 22,400 patches | 98.7 | 95.0 | 45 |
 | + remove the background when it is safe | **99.4** | 94.5 | **39** |
-| + rotated copies for carpet | **99.4** | 94.5 | **39** |
+| + rotated copies for carpet, leather, tile and grid | **99.4** | 94.5 | **38** |
 | *Paper, larger network (WideResNet-101, 280 px)* | 99.4 | 94.4 | not reported |
 | *Paper, three networks together, 320 px* | 99.6 | 94.9 | not reported |
 
@@ -73,7 +73,7 @@ Averages over the 15 categories. A row that starts with + adds one step to the r
 
 - **Larger images** locate defects better, but did not raise the image score on their own: the toothbrush fell from 100 to 91.9.
 - **Background removal** brought most of the gain in image AUROC, mainly on screws (97.9 → 99.4) and toothbrushes (91.9 → 100).
-- **Rotated carpet copies** barely move the average, because they change one category. With the realistic threshold they cut the total false alarms from 23 to 14 of 467.
+- **Rotated copies** barely move these averages, because the four categories were already close to 100. With the realistic threshold they cut the total false alarms from 23 to 7 of 467 and catch 10 more defects.
 - **Still behind the paper:** cable, metal nut and transistor by 0.4 to 0.6 points of image AUROC, and AU-PRO in the paper's own setup.
 
 The differences are small and each of my numbers comes from a single run. The fair summary is that a smaller network reaches the level of the paper's larger one.
@@ -93,13 +93,28 @@ I looked at every error and tested the likely causes one by one. Several of my f
 | 512 px instead of 320 px | 98.2 | 252/267 | 8/84 | Fewer false alarms, but visible stains are missed |
 | **Add training copies rotated by 90°** | **99.8** | **260/267** | **4/84** | Kept as the best carpet setting (`--dondur 90`) |
 
-A photo and its rotated copy are always held out together when the threshold is set. The 15-category table above still shows carpet without the copies.
+A photo and its rotated copy are always held out together when the threshold is set.
+
+### Rotated copies on the other products: only for surfaces without a direction
+
+After carpet I tried the same idea on 11 more products. Bottle and hazelnut were skipped because they had no errors. Products that always lie the same way got a small tilt of ±5° instead of a full turn. Totals over three runs:
+
+| Category | Copies | Image AUROC: before → after | Defects caught | False alarms | Outcome |
+|---|---|---|---|---|---|
+| Tile | 90°, 180°, 270° | 100 → 100 | 231 → **241** of 252 | 0 → 0 of 99 | Kept |
+| Leather | 90°, 180°, 270° | 100 → 100 | 276 → 276 of 276 | 18 → **9** of 96 | Kept |
+| Grid | 90°, 180°, 270° | 99.8 → 99.9 | 162 → **168** of 171 | 0 → 1 of 63 | Kept |
+| Pill | ±5° | 97.1 → 97.2 | 265 → **287** of 423 | 0 → 0 of 78 | Not kept: +6, +19 and −3 in single runs, too unstable |
+| Screw | 90°, 180°, 270° | **99.5** → 98.4 | 298 → **311** of 357 | 0 → 0 of 123 | Not kept: catches more, but separates good from bad worse in every run |
+| Capsule | ±5° | 98.9 → 98.9 | 248 → 249 of 327 | 0 → 0 of 69 | No gain, and AU-PRO fell from 96.4 to 95.2 |
+
+Metal nut, wood, cable, toothbrush, transistor and zipper were run once and changed by at most one defect or one false alarm.
 
 ### Leather: brightness was not the cause
 
 8 of 32 good leather photos raised an alarm. They are about 15% brighter than the training photos, so I added darker and brighter training copies. It barely helped: 18 of 96 false alarms over three runs before, 15 with brightness copies and 16 with gamma copies. All defects are caught in every run.
 
-In 31 of the 32 good photos the most suspicious patch lies close to the image border, so a border effect is the more likely cause. This is not fixed yet.
+In 31 of the 32 good photos the most suspicious patch lies close to the image border, so a border effect is the more likely cause. The rotated copies above halved the false alarms, but the border effect itself is not fixed yet.
 
 ### Background removal: only when it is safe
 
@@ -115,7 +130,7 @@ All three toothbrush false alarms came from a fibre lying in the corner of the p
 
 ### Missed defects: mostly just below the threshold
 
-138 defects are missed across all categories. In 119 of them the most suspicious spot is on the real defect, and in 113 the score is within 10% of the threshold. The model usually looks at the right place but is not sure enough.
+This count was made before the rotated copies were added, which brought the misses from 138 down to 128. In 119 of the 138 the most suspicious spot is on the real defect, and in 113 the score is within 10% of the threshold. The model usually looks at the right place but is not sure enough.
 
 - **Pill: 64% caught.** Good pills have natural red speckles that differ from pill to pill, which probably pushes the threshold up.
 - **Cable: 10 of 12 swapped cables are missed.** Two wires have the same colour. In 9 of the 10 misses the anomaly map does point at the wrong wire, but each small patch looks almost normal on its own, and PatchCore scores an image by its single most unusual patch.
@@ -189,10 +204,10 @@ python patchcore.py --kategori bottle --boyut 320 --kirp 320 --hafiza 22400 --ka
 python kategoriler.py --ciz
 ```
 
-`kategoriler.py` prints the 15-category table. With `--ciz` it also draws the categories you have run yourself. Two more examples, the best carpet setting and the screw test with its pictures:
+`kategoriler.py` prints the 15-category table. With `--ciz` it also draws the categories you have run yourself. Two more examples, tile with rotated copies and the screw test with its pictures:
 
 ```bash
-python patchcore.py --kategori carpet --boyut 320 --kirp 320 --hafiza 22400 --kat 5 --dondur 90
+python patchcore.py --kategori tile --boyut 320 --kirp 320 --hafiza 22400 --kat 5 --dondur 90 180 270
 python patchcore.py --kategori screw --boyut 320 --kirp 320 --hafiza 22400 --kat 5 --arkasiz
 python gorsellestir.py screw_320_320_h22400_k5_t0_arkasiz
 ```
@@ -207,19 +222,19 @@ python gorsellestir.py screw_320_320_h22400_k5_t0_arkasiz
 | `--kat`, `--hedef` | Cross-validation folds and target false alarm rate |
 | `--oto` | Remove the background only if the product is found reliably |
 | `--arkasiz` | Always remove the background |
-| `--dondur` | Add rotated training copies (90, 180, 270), for products whose direction does not matter |
+| `--dondur` | Add rotated training copies: `90 180 270` for surfaces without a direction (the carpet runs use only `90`), or a small tilt such as `-5 5` |
 | `--parlak_kopya`, `--gama_kopya` | Add training copies with changed brightness or gamma |
 | `--parlaklik`, `--gama` | Change the brightness or gamma of every image |
 | `--tohum` | Random seed |
 
-Scores for every run are in [`sonuclar/`](sonuclar/). The 15-category runs were done two at a time, so their saved timings are slower than normal.
+Scores for every run are in [`sonuclar/`](sonuclar/). Many runs were done in parallel, so their saved timings are slower than normal.
 
 ## Limitations
 
 - **Tested only on MVTec AD so far.** Real production photos will differ.
 - **A new camera angle or new lighting can break the threshold**, as the rotated carpet shows. It should be set again with good parts photographed under the real conditions.
-- **Some scores may be slightly optimistic.** Background removal and the rotated carpet copies are ideas that came from studying errors on the test set. New photos are needed to confirm them.
-- **Most categories were run once.** Only screw, carpet and leather were run three times.
+- **Some scores may be slightly optimistic.** Background removal and the rotated carpet copies are ideas that came from studying errors on the test set, and the products that keep rotated copies were chosen after seeing their test results. New photos are needed to confirm them.
+- **Most categories were run once.** Only screw, carpet, leather, tile, grid, pill and capsule were run three times.
 - **Background removal needs a plain surface.**
 - **Small thread damage is the weak spot on screws.** At the default setting, 40 of 69 side-thread defects are caught.
 

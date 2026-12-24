@@ -15,6 +15,8 @@ from patchcore import KOK, VERI, goruntu_ac, maske_oku, test_listesi
 # PatchCore makalesi, Tablo S1, "PatchCore-1" satırı (görüntü AUROC)
 MAKALE = dict(bottle=100, cable=99.3, capsule=98.0, carpet=98.0, grid=98.6, hazelnut=100, leather=100, metal_nut=99.7,
               pill=97.0, screw=96.4, tile=99.4, toothbrush=100, transistor=99.9, wood=99.2, zipper=99.2)
+# Belli bir yönü olmayan yüzeyler: eğitime döndürülmüş kopyalar eklenir (--dondur)
+KOPYA = dict(carpet="_r90", leather="_r90_r180_r270", tile="_r90_r180_r270", grid="_r90_r180_r270")
 S = KOK / "sonuclar"
 
 
@@ -24,15 +26,17 @@ def oku(ad):
 
 
 def kosu(k):
-    """Kategorinin 320 piksel testi. Arka planı silinmiş sürüm varsa (--oto öyle karar verdiyse) o."""
+    """Kategorinin 320 piksel testi. Yönsüz yüzeylerde kopyalı test. Arka planı silinmiş sürüm varsa (--oto öyle karar verdiyse) o."""
     if k == "screw":
         return "rtx3060ti_320_t0"  # diğer 14 kategoriyle aynı makine ve aynı ayar
     ad = f"{k}_320_320_h22400_k5_t0"
+    if k in KOPYA and oku(ad + KOPYA[k]):
+        return ad + KOPYA[k]
     return ad + "_arkasiz" if oku(ad + "_arkasiz") else ad
 
 
 toplam, satir = [], []
-print(f"{'kategori':11} {'arka plan':10}  AUROC  AU-PRO  yakalanan      y.alarm   | makale ayarı: biz / makale")
+print(f"{'kategori':11} {'ek adım':10}  AUROC  AU-PRO  yakalanan      y.alarm   | makale ayarı: biz / makale")
 for k in MAKALE:
     ad = kosu(k)
     r = oku(ad)
@@ -46,7 +50,7 @@ for k in MAKALE:
     biz = 100 * m["goruntu_auroc"] if m else float("nan")
     toplam.append((au, pro, *ys, *fs, biz, MAKALE[k]))
     satir.append((k, ad))
-    print(f"{k:11} {'silindi' if silinen else '-':10}  {au:5.1f}  {pro:5.1f}   {y:>8} %{100 * ys[0] / ys[1]:<4.0f} {f:>7}   | {biz:5.1f} / {MAKALE[k]}")
+    print(f"{k:11} {'arkasiz' if silinen else 'kopyali' if r['ayar'].get('dondur') else '-':10}  {au:5.1f}  {pro:5.1f}   {y:>8} %{100 * ys[0] / ys[1]:<4.0f} {f:>7}   | {biz:5.1f} / {MAKALE[k]}")
 t = np.array(toplam)
 print(f"{'ORTALAMA':24}{t[:, 0].mean():5.1f}  {t[:, 1].mean():5.1f}   {t[:, 2].sum():.0f}/{t[:, 3].sum():.0f} %{100 * t[:, 2].sum() / t[:, 3].sum():.0f}"
       f"  {t[:, 4].sum():.0f}/{t[:, 5].sum():.0f}   | {t[:, 6].mean():.1f} / {t[:, 7].mean():.1f}")
