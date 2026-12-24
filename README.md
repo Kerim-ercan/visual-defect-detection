@@ -49,7 +49,7 @@ All three toothbrush false alarms came from a fibre lying in the corner of the p
 ### What goes wrong, and why
 
 - **Carpet: 11 of 28 good images raise an alarm.** In 10 of them the fabric lies about 90° rotated compared with the training images. Rotating those 11 images back leaves 3 alarms. Rotating the other 17 creates 6 new ones.
-- **Leather: 8 of 32.** The test photos are brighter than the training photos. Matching their average colour to the training set leaves 3 alarms.
+- **Leather: 8 of 32.** The test photos are about 15% brighter than the training photos, but that is not the main cause: adding darker and brighter copies to the training set barely helped (18 of 96 false alarms over three runs before, 15 after). In 31 of the 32 good photos the most suspicious patch lies close to the image border, so a border effect is the likely cause. It is not fixed yet.
 - **Cable: 10 of 12 swapped cables are missed.** Two wires have the same colour. In 9 of the 10 misses the anomaly map does point at the wrong wire, but the score stays just below the threshold. Each small patch looks almost normal on its own, and PatchCore scores an image by its single most unusual patch.
 - **Pill: only 64% caught.** Good pills have natural red speckles that differ from pill to pill, which probably pushes the threshold up.
 
@@ -148,7 +148,7 @@ Scores for every run are in [`sonuclar/`](sonuclar/). The 15-category runs were 
 
 ## Limitations
 
-- **A new camera angle or new lighting can break the threshold**, as carpet and leather show. It should be set again with good parts photographed under the real conditions.
+- **A new camera angle or new lighting can break the threshold**, as the rotated carpet shows. It should be set again with good parts photographed under the real conditions.
 - **Small thread damage is the weak spot on screws.** At the default setting, 40 of 69 side-thread defects are caught.
 - **Background removal needs a plain surface.**
 - **The scores may be slightly optimistic.** The idea of removing the background, and its extension to dark surfaces, came from studying errors on the test set. New photos are needed to confirm it.

@@ -210,7 +210,7 @@ def en_yakin(sorgu, hafiza, hafiza_kare):
 def capraz_skorlar(parcalar, oran, cihaz, kat=5, tohum=0, kopya=1):
     """Her sağlam görüntüyü, onu hiç görmemiş bir hafızayla puanlar.
 
-    kopya > 1: listede önce asıl görüntüler, sonra aynı sırayla döndürülmüş kopyaları vardır.
+    kopya > 1: listede önce asıl görüntüler, sonra aynı sırayla değiştirilmiş kopyaları vardır.
     Bir görüntü ve kopyaları hep birlikte dışarıda kalır, yoksa hafıza onu önceden görmüş olurdu.
     """
     n = len(parcalar) // kopya
@@ -284,6 +284,10 @@ def main():
     p.add_argument("--gama", type=float, default=1.0, help="1'den küçükse koyu yerleri açar (1 = dokunma)")
     p.add_argument("--dondur", type=int, nargs="*", default=[], choices=[90, 180, 270],
                    help="eğitime bu açılarda döndürülmüş kopyalar ekle (yalnız yönü önemsiz ürünlerde)")
+    p.add_argument("--parlak_kopya", type=float, nargs="*", default=[],
+                   help="eğitime parlaklığı bu sayılarla çarpılmış kopyalar ekle, örnek: 0.85 1.15")
+    p.add_argument("--gama_kopya", type=float, nargs="*", default=[],
+                   help="eğitime bu gamalarla değiştirilmiş kopyalar ekle, örnek: 0.88 1.15")
     p.add_argument("--hafiza", type=int, default=None,
                    help="hafızadaki parça sayısı (verilirse --coreset yerine geçer)")
     p.add_argument("--tohum", type=int, default=0)
@@ -306,9 +310,13 @@ def main():
 
     model = Ozellik().to(cihaz)
     t0 = time.time()
+    # (açı, parlaklık, gama): önce asıl görüntüler, sonra istenen kopyalar
+    kopyalar = [(0, 1, 1), *((d, 1, 1) for d in a.dondur), *((0, p, 1) for p in a.parlak_kopya),
+                *((0, 1, g) for g in a.gama_kopya)]
     parcalar = []
-    for aci in [0, *a.dondur]:
-        parcalar += parcalari_topla(model, egitim, a.boyut, a.kirp, cihaz, a.arkasiz, (a.parlaklik, a.gama), aci=aci)
+    for aci, pk, gk in kopyalar:
+        parcalar += parcalari_topla(model, egitim, a.boyut, a.kirp, cihaz, a.arkasiz,
+                                    (a.parlaklik * pk, a.gama * gk), aci=aci)
     ozellik = torch.cat(parcalar)
     t1 = time.time()
     oran = min(1, a.hafiza / len(ozellik)) if a.hafiza else a.coreset
@@ -324,7 +332,7 @@ def main():
     capraz = None
     if a.kat:
         t3 = time.time()
-        capraz = capraz_skorlar(parcalar, oran, cihaz, a.kat, a.tohum, 1 + len(a.dondur))
+        capraz = capraz_skorlar(parcalar, oran, cihaz, a.kat, a.tohum, len(kopyalar))
         esik = float(np.quantile(capraz, 1 - a.hedef, method="higher"))
         print(f"çapraz doğrulama: {len(capraz)} skor, eşik {esik:.3f} | {time.time() - t3:.0f} sn", flush=True)
     skor, harita, maske, sure = [], [], [], []
@@ -356,7 +364,8 @@ def main():
     ad = a.ad or (f"{a.kategori}_{a.boyut}_{a.kirp}_{f'h{a.hafiza}' if a.hafiza else f'c{a.coreset:g}'}"
                   f"_{f'k{a.kat}' if a.kat else f'd{a.dogrulama}'}_t{a.tohum}{'_arkasiz' if a.arkasiz else ''}"
                   f"{f'_p{a.parlaklik:g}' if a.parlaklik != 1 else ''}{f'_g{a.gama:g}' if a.gama != 1 else ''}"
-                  f"{''.join(f'_r{d}' for d in a.dondur)}")
+                  f"{''.join(f'_r{d}' for d in a.dondur)}{''.join(f'_pk{x:g}' for x in a.parlak_kopya)}"
+                  f"{''.join(f'_gk{x:g}' for x in a.gama_kopya)}")
     cikti = KOK / "sonuclar" / ad
     cikti.mkdir(parents=True, exist_ok=True)
     print(json.dumps(sonuc, indent=1, ensure_ascii=False))
