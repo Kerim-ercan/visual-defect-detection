@@ -46,6 +46,15 @@ def goruntu_ac(yol, boyut, kirp):
     return ortadan_kirp(img, kirp) if kirp < boyut else img
 
 
+def cevir(img, aci):
+    """Görüntüyü derece cinsinden çevirir. Eğik açılarda boş kalan köşeler ayna görüntüsüyle dolar."""
+    if aci % 90 == 0:
+        return img.rotate(aci)
+    pay = img.width // 4
+    x = np.pad(np.array(img), ((pay, pay), (pay, pay), (0, 0)), mode="reflect")
+    return ortadan_kirp(Image.fromarray(x).rotate(aci, Image.BICUBIC), img.width)
+
+
 def tensore(img, parlaklik=1.0, gama=1.0):
     x = torch.from_numpy(np.array(img)).permute(2, 0, 1).float() / 255
     x = (x * parlaklik).clamp(0, 1) ** gama  # gama < 1 koyu yerleri daha çok açar
@@ -170,7 +179,7 @@ def parcalari_topla(model, yollar, boyut, kirp, cihaz, arkasiz=False, isik=(1.0,
     """Her görüntü için bir parça matrisi döndürür (liste). aci: görüntüyü önce bu kadar derece çevir."""
     parca = []
     for i in range(0, len(yollar), grup):
-        imgler = [goruntu_ac(y, boyut, kirp).rotate(aci) for y in yollar[i:i + grup]]
+        imgler = [cevir(goruntu_ac(y, boyut, kirp), aci) for y in yollar[i:i + grup]]
         if arkasiz:
             imgler, maskeler = zip(*map(arka_plani_sil, imgler))
         o = model(torch.stack([tensore(m, *isik) for m in imgler]).to(cihaz))
@@ -282,8 +291,9 @@ def main():
     p.add_argument("--oto", action="store_true", help="arka planı yalnız ürün maskesi kararlıysa sil")
     p.add_argument("--parlaklik", type=float, default=1.0, help="görüntüyü bu sayıyla çarp (1 = dokunma)")
     p.add_argument("--gama", type=float, default=1.0, help="1'den küçükse koyu yerleri açar (1 = dokunma)")
-    p.add_argument("--dondur", type=int, nargs="*", default=[], choices=[90, 180, 270],
-                   help="eğitime bu açılarda döndürülmüş kopyalar ekle (yalnız yönü önemsiz ürünlerde)")
+    p.add_argument("--dondur", type=int, nargs="*", default=[],
+                   help="eğitime bu açılarda döndürülmüş kopyalar ekle: yönü önemsiz ürünlerde 90 180 270, "
+                        "hep aynı yönde duranlarda küçük bir eğim, örnek: -5 5")
     p.add_argument("--parlak_kopya", type=float, nargs="*", default=[],
                    help="eğitime parlaklığı bu sayılarla çarpılmış kopyalar ekle, örnek: 0.85 1.15")
     p.add_argument("--gama_kopya", type=float, nargs="*", default=[],
